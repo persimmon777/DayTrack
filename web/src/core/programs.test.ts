@@ -33,6 +33,7 @@ describe('программы развития', () => {
     for (const p of programs) {
       expect(p.lessons.length % 5).toBe(0)
       expect(p.lessons.length >= 20).toBe(true)
+      expect(p.effect.gains.length >= 3 && p.effect.limits.length > 50).toBe(true)
       for (const l of p.lessons) { expect(ids.has(l.id)).toBe(false); ids.add(l.id); expect(l.steps[0].length > 10).toBe(true); expect(l.minutes > 0).toBe(true) }
     }
   })

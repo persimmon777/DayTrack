@@ -101,6 +101,13 @@ export function ProgramInfo(props: { id: string }) {
         <p class="muted small"><b>На чём основано.</b> {p.basis}</p>
       </Card>
 
+      <Card>
+        <b>Чего ждать после программы</b>
+        <ul class="effect-list">{p.effect.gains.map((g) => <li>{g}</li>)}</ul>
+        <p class="muted small"><b>Честно о границах.</b> {p.effect.limits}</p>
+        <p class="muted small">Результат — при прохождении большей части занятий. Пропуски ничего не обнуляют, но эффект зависит от практики.</p>
+      </Card>
+
       {run && (
         <Card>
           <div class="card-head"><b>Прогресс</b><span class="muted small">{doneCount(run)} из {p.lessons.length}</span></div>
