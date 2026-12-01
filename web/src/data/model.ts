@@ -60,6 +60,8 @@ export interface ProgramLogEntry { lessonId: string; day: DayKey; at: number; no
 export interface ProgramRun {
   id: ID; programId: string; startedAt: number; startDay: DayKey; status: ProgramRunStatus
   weekdays: number[]; log: ProgramLogEntry[]; finishedAt: number | null
+  /** Заметки к занятиям (можно писать и до отметки «сделано»). */
+  notes?: Record<string, string>
 }
 
 export type SessionMode = 'rest' | 'focus' | 'game'

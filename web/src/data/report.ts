@@ -183,7 +183,8 @@ function programLines(range: [DayKey, DayKey]): string[] {
     out.push(`- ${p.title}: занятий за период ${entries.length}, всего пройдено ${total} из ${p.lessons.length}`)
     for (const e of entries) {
       const lesson = p.lessons.find((l) => l.id === e.lessonId)
-      out.push(`  ${fmtDayTiny(e.day)}: ${lesson?.title ?? e.lessonId}${e.note ? ` — ${e.note}` : ''}`)
+      const note = (r.notes?.[e.lessonId] ?? e.note).trim()
+      out.push(`  ${fmtDayTiny(e.day)}: ${lesson?.title ?? e.lessonId}${note ? ` — ${note}` : ''}`)
     }
   }
   return out.length ? ['', 'ПРОГРАММЫ РАЗВИТИЯ', ...out] : []

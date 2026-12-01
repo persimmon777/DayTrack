@@ -140,7 +140,7 @@ export function ProgramInfo(props: { id: string }) {
                   {lessons.map((l) => (
                     <div class={`lesson-row ${run ? 'tappable' : ''}`} onClick={() => { if (run) openSheet(() => <LessonSheet runId={run.id} lessonId={l.id} />) }}>
                       <span class={`check ${done.has(l.id) ? 'on' : ''}`}>{done.has(l.id) ? '✓' : p.lessons.indexOf(l) + 1}</span>
-                      <span class="grow">{l.title} <span class="muted small">· {l.minutes} мин</span></span>
+                      <span class="grow">{l.title} <span class="muted small">· {l.minutes} мин{run && S.lessonNote(run, l.id).trim() ? ' · 📝' : ''}</span></span>
                     </div>
                   ))}
                 </div>
@@ -170,17 +170,17 @@ export function LessonSheet(props: { runId: string; lessonId: string }) {
   const p = run && programById(run.programId)
   const lesson: Lesson | undefined = p?.lessons.find((l) => l.id === props.lessonId)
   const entry = run?.log.find((l) => l.lessonId === props.lessonId)
-  const [note, setNote] = useState(entry?.note ?? '')
+  const [note, setNote] = useState(run ? S.lessonNote(run, props.lessonId) : '')
   if (!run || !p || !lesson) return <Sheet title="Занятие"><p class="empty">Занятие не найдено.</p></Sheet>
   const index = p.lessons.indexOf(lesson) + 1
   const finish = () => {
     S.completeLesson(run, lesson.id, note.trim())
     closeSheet()
     if (run.status === 'done') toast(`Программа «${p.title}» пройдена! Загляни в заметки — там видно, как ты изменился.`)
-    else if (!entry) toast(`Занятие ${index} из ${p.lessons.length} сделано. Следующее — в ближайший день практики.`)
+    else toast(`Занятие ${index} из ${p.lessons.length} сделано. Следующее — в ближайший день практики.`)
   }
   return (
-    <Sheet title={`Занятие ${index}`} onSave={finish} saveTitle={entry ? 'Сохранить' : 'Сделано'}>
+    <Sheet title={`Занятие ${index}`}>
       <div>
         <span class="muted small">{p.icon} {p.title} · неделя {lesson.week + 1}: {p.weeks[lesson.week].title}</span>
         <h3 class="lesson-title">{lesson.title}</h3>
@@ -189,14 +189,15 @@ export function LessonSheet(props: { runId: string; lessonId: string }) {
       <Card>
         {lesson.steps.map((s, i) => <p class="lesson-step">{lesson.steps.length > 1 && <b>{i + 1}. </b>}{s}</p>)}
       </Card>
-      <Group title={lesson.reflect ?? 'Как прошло?'} footer="Необязательно. Заметки попадут в отчёт для нейросети и помогут увидеть прогресс.">
-        <textarea class="row-input" rows={3} value={note} placeholder="Пара слов" onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)} />
+      <Group title="📝 Заметки" footer={`${lesson.reflect ? `Подсказка: ${lesson.reflect} ` : ''}Сохраняется само. Пиши сколько угодно — списки, ответы, наблюдения. Заметки попадут в отчёт для нейросети.`}>
+        <textarea class="row-input lesson-notes" rows={6} value={note} placeholder={lesson.reflect ?? 'Как прошло?'}
+          onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; setNote(v); S.setLessonNote(run, lesson.id, v) }} />
       </Group>
       {entry
-        ? <>
-            <p class="muted small">✓ Сделано {fmtDay(entry.day)}</p>
-            <button class="link small muted" onClick={() => { S.undoLesson(run, lesson.id); closeSheet() }}>Снять отметку</button>
-          </>
+        ? <div class="row-buttons">
+            <span class="muted small">✓ Сделано {fmtDay(entry.day)}</span>
+            <button class="link small muted push" onClick={() => S.undoLesson(run, lesson.id)}>Снять отметку</button>
+          </div>
         : <button class="primary wide" onClick={finish}>✓ Сделано</button>}
     </Sheet>
   )

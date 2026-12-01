@@ -566,16 +566,28 @@ export function nextLesson(r: ProgramRun) {
   return p?.lessons.find((l) => !done.has(l.id))
 }
 
-export function completeLesson(r: ProgramRun, lessonId: string, note: string, key: DayKey = todayKey()) {
+/** Заметка к занятию: из отдельного поля, а для старых записей — из отметки «сделано». */
+export const lessonNote = (r: ProgramRun, lessonId: string) => r.notes?.[lessonId] ?? r.log.find((l) => l.lessonId === lessonId)?.note ?? ''
+
+export function setLessonNote(r: ProgramRun, lessonId: string, text: string) {
+  r.notes = { ...(r.notes ?? {}), [lessonId]: text }
+  const entry = r.log.find((l) => l.lessonId === lessonId)
+  if (entry) entry.note = text.trim()
+  commit()
+}
+
+export function completeLesson(r: ProgramRun, lessonId: string, note: string = lessonNote(r, lessonId), key: DayKey = todayKey()) {
   const prev = r.log.find((l) => l.lessonId === lessonId)
   if (prev) prev.note = note
-  else r.log.push({ lessonId, day: key, at: Date.now(), note })
+  else r.log.push({ lessonId, day: key, at: Date.now(), note: note.trim() })
   const p = programById(r.programId)
   if (p && doneCount(r) >= p.lessons.length) { r.status = 'done'; r.finishedAt = Date.now() }
   commit()
 }
 
 export function undoLesson(r: ProgramRun, lessonId: string) {
+  const note = lessonNote(r, lessonId)
+  if (note) r.notes = { ...(r.notes ?? {}), [lessonId]: note }
   r.log = r.log.filter((l) => l.lessonId !== lessonId)
   if (r.status === 'done') { r.status = 'active'; r.finishedAt = null }
   commit()
