@@ -22,7 +22,7 @@ export function ProgramsCard() {
   return (
     <Card>
       <b>🌱 Программы развития</b>
-      <p class="muted small">Курсы на 4 недели: каждый день практики — одно короткое задание на навык. Пропуск ничего не ломает: программа ждёт с того же места.</p>
+      <p class="muted small">Курсы на 4–6 недель: каждый день практики — одно короткое задание на навык. Пропуск ничего не ломает: программа ждёт с того же места.</p>
       {runs.map((r) => <RunRow run={r} />)}
       <button class="link-row" onClick={() => openSheet(() => <ProgramCatalog />)}>＋ {runs.length ? 'Ещё программа' : 'Выбрать программу'}</button>
       {finished.length > 0 && <span class="muted small">Пройдено: {finished.map((r) => programById(r.programId)?.title).filter(Boolean).join(', ')}</span>}
@@ -131,9 +131,9 @@ export function ProgramInfo(props: { id: string }) {
               {openWeek === wi && (
                 <div class="week-body">
                   <p class="muted small">{w.intro}</p>
-                  {lessons.map((l, li) => (
+                  {lessons.map((l) => (
                     <div class={`lesson-row ${run ? 'tappable' : ''}`} onClick={() => { if (run) openSheet(() => <LessonSheet runId={run.id} lessonId={l.id} />) }}>
-                      <span class={`check ${done.has(l.id) ? 'on' : ''}`}>{done.has(l.id) ? '✓' : wi * 5 + li + 1}</span>
+                      <span class={`check ${done.has(l.id) ? 'on' : ''}`}>{done.has(l.id) ? '✓' : p.lessons.indexOf(l) + 1}</span>
                       <span class="grow">{l.title} <span class="muted small">· {l.minutes} мин</span></span>
                     </div>
                   ))}

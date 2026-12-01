@@ -28,10 +28,11 @@ describe('программы развития', () => {
     expect(missedBefore(run([{ lessonId: 'a', day: 20261130 }]), 20261208)).toBe(5)
   })
 
-  it('во всех программах по 20 занятий с уникальными id и текстом', () => {
+  it('в программах целые недели по 5 занятий, id уникальны, текст есть', () => {
     const ids = new Set<string>()
     for (const p of programs) {
-      expect(p.lessons.length).toBe(20)
+      expect(p.lessons.length % 5).toBe(0)
+      expect(p.lessons.length >= 20).toBe(true)
       for (const l of p.lessons) { expect(ids.has(l.id)).toBe(false); ids.add(l.id); expect(l.steps[0].length > 10).toBe(true); expect(l.minutes > 0).toBe(true) }
     }
   })
