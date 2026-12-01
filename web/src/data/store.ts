@@ -1,5 +1,5 @@
 import { emptyState, defaultCategories } from './defaults'
-import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun } from './model'
+import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun, ProgramMeasure, WeekReview } from './model'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
 import { emptyComparison, evaluate, DayComparison } from '../core/comparison'
@@ -578,10 +578,10 @@ export function setLessonNote(r: ProgramRun, lessonId: string, text: string) {
   commit()
 }
 
-export function completeLesson(r: ProgramRun, lessonId: string, note: string = lessonNote(r, lessonId), key: DayKey = todayKey()) {
+export function completeLesson(r: ProgramRun, lessonId: string, note: string = lessonNote(r, lessonId), key: DayKey = todayKey(), mini = false) {
   const prev = r.log.find((l) => l.lessonId === lessonId)
-  if (prev) prev.note = note
-  else r.log.push({ lessonId, day: key, at: Date.now(), note: note.trim() })
+  if (prev) { prev.note = note; if (!mini) delete prev.mini }
+  else r.log.push({ lessonId, day: key, at: Date.now(), note: note.trim(), ...(mini ? { mini: true } : {}) })
   const p = programById(r.programId)
   if (p && doneCount(r) >= p.lessons.length) { r.status = 'done'; r.finishedAt = Date.now() }
   commit()
@@ -641,3 +641,26 @@ export async function detachMedia(t: MediaTarget, id: string) {
   commit()
   await deleteBlob(id).catch(() => {})
 }
+
+export function saveMeasure(r: ProgramRun, phase: ProgramMeasure['phase'], answers: number[]) {
+  r.measures = [...(r.measures ?? []).filter((m) => m.phase !== phase), { phase, at: Date.now(), answers }]
+  commit()
+}
+
+export function saveWeekReview(r: ProgramRun, week: number, review: Omit<WeekReview, 'at'>) {
+  r.weekReviews = { ...(r.weekReviews ?? {}), [week]: { ...review, at: Date.now() } }
+  commit()
+}
+
+export function saveRepeat(r: ProgramRun, lessonId: string, note: string, skipped = false) {
+  r.repeats = [...(r.repeats ?? []), { lessonId, day: todayKey(), at: Date.now(), note: note.trim(), ...(skipped ? { skipped: true } : {}) }]
+  commit()
+}
+
+export function doneBooster(r: ProgramRun, days: number) {
+  r.boosters = [...new Set([...(r.boosters ?? []), days])]
+  commit()
+}
+
+/** Все запущенные программы, включая завершённые (для замеров и закрепления после конца). */
+export const allRunsWithProgram = () => state.programRuns.map((run) => ({ run, program: programById(run.programId) })).filter((x): x is { run: ProgramRun; program: NonNullable<ReturnType<typeof programById>> } => !!x.program)

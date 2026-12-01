@@ -11,6 +11,9 @@ import { mediaForLesson } from '../../data/media'
 import { MediaAttach } from '../media/Media'
 import { ProgramReview } from './Review'
 import { hasMaterials, materialsPrompt } from '../../data/lessonPrompts'
+import { MeasureSheet, MeasuresCard, NudgeRows, nudgesFor } from './Boost'
+import { extraOf } from '../../data/programExtras'
+import { miniVersion } from '../../data/programExtras'
 
 const plural = (n: number, one: string, few: string, many: string) => {
   const m10 = n % 10, m100 = n % 100
@@ -92,8 +95,9 @@ export function ProgramInfo(props: { id: string }) {
   const start = () => {
     const active = S.activeRuns().length
     if (active >= MAX_ACTIVE && !window.confirm(`У тебя уже ${active} ${plural(active, 'программа', 'программы', 'программ')}. Больше двух сразу обычно не тянется — всё равно начать?`)) return
-    S.startProgram(p.id, days)
+    const r = S.startProgram(p.id, days)
     toast(`Программа начата. Первое занятие уже в плане на ${days.includes(new Date().getDay() + 1) ? 'сегодня' : 'ближайший день практики'}.`)
+    if (extraOf(p.id).measures.length) openSheet(() => <MeasureSheet runId={r.id} phase="start" />)
   }
   const done = run ? new Set(run.log.map((l) => l.lessonId)) : new Set<string>()
   const next = run ? S.nextLesson(run) : undefined
@@ -109,7 +113,8 @@ export function ProgramInfo(props: { id: string }) {
       <Card>
         <b>Результат</b>
         <ul class="effect-list">{p.effect.gains.map((g) => <li>{g}</li>)}</ul>
-        <p class="muted small"><b>Границы:</b> {p.effect.limits} Результат — если пройти большую часть занятий.</p>
+        <p class="muted small"><b>Границы:</b> {p.effect.limits}</p>
+        <p class="muted small">Цифры — ориентир по исследованиям похожих методов, а не обещание. Твой реальный результат покажут замеры в начале, середине и конце программы.</p>
       </Card>
 
       {run && (
@@ -120,6 +125,9 @@ export function ProgramInfo(props: { id: string }) {
           {run.status === 'paused' && <button class="primary" onClick={() => S.setRunStatus(run, 'active')}>▶ Продолжить программу</button>}
         </Card>
       )}
+
+      {(run ?? past) && nudgesFor((run ?? past)!, p).length > 0 && <Card><NudgeRows items={nudgesFor((run ?? past)!, p)} /></Card>}
+      {(run ?? past) && <MeasuresCard run={(run ?? past)!} />}
 
       {(run || past) && (run ?? past)!.log.length + Object.keys((run ?? past)!.notes ?? {}).length > 0 && (
         <button class="card program-review-btn" onClick={() => openSheet(() => <ProgramReview runId={(run ?? past)!.id} />)}>
@@ -188,7 +196,10 @@ export function LessonSheet(props: { runId: string; lessonId: string }) {
   const finish = () => {
     S.completeLesson(run, lesson.id, note.trim())
     closeSheet()
-    if (run.status === 'done') toast(`Программа «${p.title}» пройдена! Загляни в заметки — там видно, как ты изменился.`)
+    if (run.status === 'done') {
+      toast(`Программа «${p.title}» пройдена! Сделай финальный замер — увидишь, что изменилось.`)
+      if (extraOf(p.id).measures.length) openSheet(() => <MeasureSheet runId={run.id} phase="end" />)
+    }
     else toast(`Занятие ${index} из ${p.lessons.length} сделано. Следующее — в ближайший день практики.`)
   }
   return (
@@ -219,9 +230,17 @@ export function LessonSheet(props: { runId: string; lessonId: string }) {
         <MediaAttach target={{ kind: 'lesson', runId: run.id, lessonId: lesson.id }} kinds={mediaForLesson(lesson.id)}
           hint={mediaForLesson(lesson.id).includes('photo') && !mediaForLesson(lesson.id).includes('audio') ? 'Сфотографируй схему или записи на бумаге — они попадут в разбор для нейросети.' : 'Запись можно прослушать, а потом отправить нейросети вместе с разбором программы.'} />
       )}
+      {!entry && (
+        <div class="mini-box">
+          <b class="small">Тяжёлый день? Мини-версия на 2–5 минут:</b>
+          <span class="small">{miniVersion(lesson.steps)}</span>
+          <button class="link small" onClick={() => { S.completeLesson(run, lesson.id, note.trim(), todayKey(), true); closeSheet(); toast('Мини-версия засчитана. Полное занятие можно сделать потом — оно останется открытым.') }}>Сделал мини-версию</button>
+        </div>
+      )}
       {entry
         ? <div class="row-buttons">
-            <span class="muted small">✓ Сделано {fmtDay(entry.day)}</span>
+            <span class="muted small">✓ Сделано {fmtDay(entry.day)}{entry.mini ? ' (мини-версия)' : ''}</span>
+            {entry.mini && <button class="link small" onClick={() => { S.completeLesson(run, lesson.id, note.trim()); toast('Отмечено полное занятие') }}>Сделал полностью</button>}
             <button class="link small muted push" onClick={() => S.undoLesson(run, lesson.id)}>Снять отметку</button>
           </div>
         : <button class="primary wide" onClick={finish}>✓ Сделано</button>}
@@ -233,16 +252,17 @@ export function LessonSheet(props: { runId: string; lessonId: string }) {
 
 export function PracticeCard(props: { dayKey: DayKey }) {
   const key = props.dayKey
-  const list = S.practiceFor(key)
-  if (!list.length) return null
+  const today = S.practiceFor(key)
+  const extra = S.allRunsWithProgram().map(({ run, program }) => ({ run, program, nudges: nudgesFor(run, program, key) })).filter((x) => x.nudges.length)
+  if (!today.length && !extra.length) return null
   return (
     <Card class="practice-card">
       <b>🌱 Практика на сегодня</b>
-      {list.map(({ run, program, status }) => {
+      {today.map(({ run, program, status }) => {
         if (status === 'doneToday') {
           const last = [...run.log].reverse().find((l) => l.day === key)
           const lesson = program.lessons.find((l) => l.id === last?.lessonId)
-          return <div class="list-row tappable" onClick={() => openSheet(() => <ProgramInfo id={program.id} />)}>✓ {program.icon} {lesson?.title ?? program.title} <span class="muted small">· сделано</span></div>
+          return <div class="list-row tappable" onClick={() => openSheet(() => <ProgramInfo id={program.id} />)}>✓ {program.icon} {lesson?.title ?? program.title} <span class="muted small">· сделано{last?.mini ? ' (мини)' : ''}</span></div>
         }
         const next = S.nextLesson(run)
         if (!next) return null
@@ -250,13 +270,14 @@ export function PracticeCard(props: { dayKey: DayKey }) {
         return (
           <div class="advice-item">
             <p><b>{program.icon} {next.title}</b> <span class="muted small">· {next.minutes} мин · {program.title}, {doneCount(run) + 1}/{program.lessons.length}</span></p>
-            {missed >= 2 && <p class="small muted">Была пауза — это нормально. Продолжим с того же места, ничего наверстывать не нужно.</p>}
+            {missed >= 2 && <p class="small muted">Была пауза — это нормально. Продолжим с того же места, ничего наверстывать не нужно. Если тяжело — внутри есть мини-версия на 2–5 минут.</p>}
             <div class="row-buttons">
               <button class="primary small" onClick={() => openSheet(() => <LessonSheet runId={run.id} lessonId={next.id} />)}>Открыть занятие</button>
             </div>
           </div>
         )
       })}
+      {extra.map(({ nudges }) => <NudgeRows items={nudges} />)}
     </Card>
   )
 }

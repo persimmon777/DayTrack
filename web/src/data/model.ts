@@ -56,7 +56,10 @@ export interface Thought {
 }
 
 export type ProgramRunStatus = 'active' | 'paused' | 'done' | 'dropped'
-export interface ProgramLogEntry { lessonId: string; day: DayKey; at: number; note: string }
+export interface ProgramLogEntry { lessonId: string; day: DayKey; at: number; note: string; /** Сделана мини-версия на тяжёлый день. */ mini?: boolean }
+export interface ProgramMeasure { phase: 'start' | 'mid' | 'end' | 'follow'; at: number; answers: number[] }
+export interface WeekReview { good: string; hard: string; next: string; at: number }
+export interface ProgramRepeat { lessonId: string; day: DayKey; at: number; note: string; skipped?: boolean }
 /** Запущенная программа развития. Содержание программ — в data/programs.ts. */
 export interface ProgramRun {
   id: ID; programId: string; startedAt: number; startDay: DayKey; status: ProgramRunStatus
@@ -65,6 +68,14 @@ export interface ProgramRun {
   notes?: Record<string, string>
   /** Фото, видео, аудио к занятиям; сами файлы — в IndexedDB. */
   media?: Record<string, MediaRef[]>
+  /** Замеры: начало, середина, конец, через месяц. */
+  measures?: ProgramMeasure[]
+  /** Недельные разборы по номеру недели программы (с 0). */
+  weekReviews?: Record<number, WeekReview>
+  /** Повторы ключевых упражнений. */
+  repeats?: ProgramRepeat[]
+  /** Пройденные закрепления: 14 и 28 дней после конца. */
+  boosters?: number[]
 }
 
 export type SessionMode = 'rest' | 'focus' | 'game'
