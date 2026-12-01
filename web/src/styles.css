@@ -169,7 +169,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 .sheet-layer:not(.top) { visibility: hidden; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; animation: fade 0.15s; }
 .sheet { width: 100%; max-width: 720px; max-height: calc(100vh - 40px); background: var(--bg); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; animation: up 0.2s ease-out; }
-.sheet-grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--fill2); margin: 6px auto -6px; flex: none; }
+.sheet-grabber { position: relative; width: 96px; height: 17px; margin: 0 auto -12px; flex: none; }
+.sheet-grabber::before { content: ''; position: absolute; left: 30px; top: 6px; width: 36px; height: 5px; border-radius: 3px; background: var(--fill2); }
+.sheet-header, .sheet-grabber { touch-action: none; }
+.sheet-body { overscroll-behavior: contain; }
 .sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 10px; border-bottom: 0.5px solid var(--sep); }
 .sheet-header h2 { font-size: 17px; margin: 0; text-align: center; flex: 1; }
 .sheet-header .link, .sheet-header .spacer { min-width: 76px; }
