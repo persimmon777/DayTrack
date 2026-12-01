@@ -10,6 +10,7 @@ import { advise, Advice, AdviceAction, AdvisorBlock } from '../core/advisor'
 import { averageByHour, countLastDays, median, softStreak } from '../core/stats'
 import { dayStatus, defaultWeekdays, doneCount } from '../core/programs'
 import { programById } from './programs'
+import { compressImage, deleteBlob, putBlob, type MediaKind, type MediaRef } from './media'
 import { guessKind, hitsWithin, isHot, HOT_DAYS, type ThoughtKind } from '../core/thoughts'
 
 const STORAGE_KEY = 'daytrack.v1'
@@ -39,6 +40,7 @@ function migrate(s: State): State {
   if (!merged.categories?.length) merged.categories = defaultCategories()
   if (!Array.isArray(merged.thoughts)) merged.thoughts = []
   if (!Array.isArray(merged.programRuns)) merged.programRuns = []
+  if (!merged.reflectionMedia || typeof merged.reflectionMedia !== 'object') merged.reflectionMedia = {}
   return merged
 }
 
@@ -607,4 +609,35 @@ export function practiceFor(key: DayKey) {
     const p = programById(r.programId)
     return p ? { run: r, program: p, status: dayStatus(r, key, p.lessons.length) } : null
   }).filter((x): x is NonNullable<typeof x> => !!x && (x.status === 'due' || x.status === 'doneToday'))
+}
+
+// MARK: Вложения: фото, видео, аудио
+
+export type MediaTarget = { kind: 'lesson'; runId: ID; lessonId: string } | { kind: 'reflection'; day: DayKey }
+
+export function mediaOf(t: MediaTarget): MediaRef[] {
+  if (t.kind === 'reflection') return state.reflectionMedia[t.day] ?? []
+  return state.programRuns.find((r) => r.id === t.runId)?.media?.[t.lessonId] ?? []
+}
+
+function setMedia(t: MediaTarget, list: MediaRef[]) {
+  if (t.kind === 'reflection') { if (list.length) state.reflectionMedia[t.day] = list; else delete state.reflectionMedia[t.day]; return }
+  const r = state.programRuns.find((x) => x.id === t.runId)
+  if (r) r.media = { ...(r.media ?? {}), [t.lessonId]: list }
+}
+
+export async function attachMedia(t: MediaTarget, blob: Blob, kind: MediaKind, seconds?: number): Promise<MediaRef> {
+  const data = kind === 'photo' ? await compressImage(blob) : blob
+  const ref: MediaRef = { id: uid(), kind, mime: data.type || blob.type || '', size: data.size, createdAt: Date.now(), ...(seconds ? { seconds } : {}) }
+  await putBlob(ref.id, data)
+  setMedia(t, [...mediaOf(t), ref])
+  commit()
+  persist()
+  return ref
+}
+
+export async function detachMedia(t: MediaTarget, id: string) {
+  setMedia(t, mediaOf(t).filter((m) => m.id !== id))
+  commit()
+  await deleteBlob(id).catch(() => {})
 }

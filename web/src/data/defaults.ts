@@ -44,7 +44,7 @@ export function defaultSettings(): Settings {
 export function emptyState(): State {
   return {
     version: 1, categories: defaultCategories(), days: {}, reminders: [], scheduleRules: [], templates: [],
-    focuses: [], energy: [], reflections: {}, projects: [], thoughts: [], programRuns: [], settings: defaultSettings(), session: null,
+    focuses: [], energy: [], reflections: {}, projects: [], thoughts: [], programRuns: [], reflectionMedia: {}, settings: defaultSettings(), session: null,
     onboardingDone: false, dismissedAdvice: {}, firedNotifications: [], lastBackupAt: null,
   }
 }

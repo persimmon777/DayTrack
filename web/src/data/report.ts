@@ -7,6 +7,7 @@ import { defaultPrompt } from './defaults'
 import type { Focus } from './model'
 import { kindInfo } from '../core/thoughts'
 import { programById } from './programs'
+import { mediaKinds, type MediaRef } from './media'
 import { dateOfKey } from '../core/time'
 
 export const promptText = () => getState().settings.prompt?.trim() || defaultPrompt
@@ -95,6 +96,8 @@ function dayReport(key: DayKey): string {
     if (r.changeTomorrow) lines.push(`Завтра изменю: ${r.changeTomorrow}`)
     if (r.rating) lines.push(`Оценка дня: ${r.rating} из 5`)
   }
+  const media = st.reflectionMedia[key] ?? []
+  if (media.length) lines.push(`К разбору дня приложены материалы: ${mediaSummary(media)} (в текст отчёта не входят)`)
   return lines.join('\n')
 }
 
@@ -188,4 +191,9 @@ function programLines(range: [DayKey, DayKey]): string[] {
     }
   }
   return out.length ? ['', 'ПРОГРАММЫ РАЗВИТИЯ', ...out] : []
+}
+
+export function mediaSummary(list: MediaRef[]): string {
+  const n = (k: MediaRef['kind']) => list.filter((m) => m.kind === k).length
+  return (['photo', 'audio', 'video'] as const).filter((k) => n(k)).map((k) => `${mediaKinds[k].accusative} — ${n(k)}`).join(', ')
 }

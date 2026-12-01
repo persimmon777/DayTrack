@@ -3,6 +3,7 @@ import type { RepeatRule, WeekParity } from '../core/periods'
 import type { AdviceRule } from '../core/advisor'
 import type { DayKey } from '../core/time'
 import type { ThoughtKind } from '../core/thoughts'
+import type { MediaRef } from './media'
 
 export type ID = string
 
@@ -62,6 +63,8 @@ export interface ProgramRun {
   weekdays: number[]; log: ProgramLogEntry[]; finishedAt: number | null
   /** Заметки к занятиям (можно писать и до отметки «сделано»). */
   notes?: Record<string, string>
+  /** Фото, видео, аудио к занятиям; сами файлы — в IndexedDB. */
+  media?: Record<string, MediaRef[]>
 }
 
 export type SessionMode = 'rest' | 'focus' | 'game'
@@ -98,6 +101,8 @@ export interface State {
   projects: Project[]
   thoughts: Thought[]
   programRuns: ProgramRun[]
+  /** Вложения к вечернему разбору по дням. */
+  reflectionMedia: Record<string, MediaRef[]>
   settings: Settings
   session: Session | null
   onboardingDone: boolean

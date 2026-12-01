@@ -346,3 +346,39 @@ button.card.program-card { color: inherit; border-left: 4px solid var(--c); gap:
 .card.practice-card { background: color-mix(in srgb, var(--ok) 10%, var(--card)); }
 .effect-list { margin: 2px 0 4px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.4; }
 .row-input.lesson-notes { min-height: 140px; line-height: 1.45; }
+
+/* Вложения и камера */
+.media-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.media-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.media-thumb { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--fill1); }
+.media-thumb img, .media-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.media-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+.audio-row { display: flex; align-items: center; gap: 8px; }
+.audio-row audio { flex: 1; min-width: 0; height: 40px; }
+.media-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+label.secondary, label.primary { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+label.disabled { opacity: 0.4; pointer-events: none; }
+.media-full img, .media-full video { width: 100%; max-height: 65vh; object-fit: contain; border-radius: 12px; background: #000; display: block; }
+.recorder { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; }
+.recorder audio { width: 100%; }
+.rec-dot { width: 18px; height: 18px; border-radius: 9px; background: var(--fill2); }
+.rec-dot.on { background: #E74C3C; animation: blink 1s infinite; }
+.rec-time { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.primary.rec-stop { background: #E74C3C; }
+@keyframes blink { 50% { opacity: 0.3; } }
+.camera { position: relative; border-radius: 14px; overflow: hidden; background: #000; min-height: 200px; }
+.camera-view { width: 100%; max-height: 60vh; display: block; object-fit: cover; background: #000; }
+.camera-view.mirror { transform: scaleX(-1); }
+.camera-badge { position: absolute; top: 10px; left: 10px; background: rgba(231, 76, 60, 0.9); color: #fff; font-size: 14px; font-weight: 600; padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.camera-error { padding: 20px; display: flex; flex-direction: column; gap: 12px; background: var(--card); }
+.camera-controls { display: flex; align-items: center; justify-content: space-between; padding: 4px 24px; }
+.spacer-btn { width: 44px; }
+.shutter { width: 68px; height: 68px; border-radius: 34px; background: #fff; box-shadow: 0 0 0 4px var(--accent); }
+.shutter.rec { background: #E74C3C; box-shadow: 0 0 0 4px #fff, 0 0 0 6px #E74C3C; }
+.shutter.stop { background: #E74C3C; border-radius: 14px; width: 54px; height: 54px; margin: 7px; }
+.shutter:disabled { opacity: 0.4; }
+.icon-btn.flip { width: 44px; height: 44px; font-size: 24px; }
+button.card.program-review-btn { color: inherit; gap: 2px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.review-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.review-steps p { margin: 0; }
+.review-preview summary { cursor: pointer; padding: 4px 0 8px; }
