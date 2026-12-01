@@ -2,6 +2,7 @@ import type { CategoryKind, Reason } from '../core/kinds'
 import type { RepeatRule, WeekParity } from '../core/periods'
 import type { AdviceRule } from '../core/advisor'
 import type { DayKey } from '../core/time'
+import type { ThoughtKind } from '../core/thoughts'
 
 export type ID = string
 
@@ -42,6 +43,17 @@ export interface Project {
   createdAt: number; lastWorkedAt: number | null; archived: boolean; nudgeOn: boolean; nudgeMinute: number; order: number
 }
 
+export type ThoughtStatus = 'active' | 'done' | 'released'
+/** Мысль: каждое «+» добавляет момент в hits (первая запись — тоже момент). */
+export interface Thought {
+  id: ID; text: string; kind: ThoughtKind; hits: number[]; createdAt: number
+  status: ThoughtStatus; resolvedAt: number | null; snoozedUntil: number | null
+  /** Итог разбора: что тревожит, что могу сделать, что не от меня зависит. */
+  breakdown: { what: string; can: string; cannot: string } | null
+  /** Куда мысль превратилась: задача дня или фокус. */
+  outcome: string
+}
+
 export type SessionMode = 'rest' | 'focus' | 'game'
 export interface Session { mode: SessionMode; startedAt: number; endsAt: number; label: string; projectId: ID | null }
 
@@ -74,6 +86,7 @@ export interface State {
   energy: EnergyMark[]
   reflections: Record<string, Reflection>
   projects: Project[]
+  thoughts: Thought[]
   settings: Settings
   session: Session | null
   onboardingDone: boolean

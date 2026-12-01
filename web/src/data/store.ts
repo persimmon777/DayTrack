@@ -1,5 +1,5 @@
 import { emptyState, defaultCategories } from './defaults'
-import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem } from './model'
+import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought } from './model'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
 import { emptyComparison, evaluate, DayComparison } from '../core/comparison'
@@ -8,6 +8,7 @@ import { defaultFirstWeekKey, periodRange, ruleApplies } from '../core/periods'
 import type { Reason, CategoryKind } from '../core/kinds'
 import { advise, Advice, AdviceAction, AdvisorBlock } from '../core/advisor'
 import { averageByHour, countLastDays, median, softStreak } from '../core/stats'
+import { guessKind, hitsWithin, isHot, HOT_DAYS, type ThoughtKind } from '../core/thoughts'
 
 const STORAGE_KEY = 'daytrack.v1'
 
@@ -34,6 +35,7 @@ function migrate(s: State): State {
   merged.settings.games = { ...base.settings.games, ...s.settings?.games }
   merged.settings.target = { ...base.settings.target, ...s.settings?.target }
   if (!merged.categories?.length) merged.categories = defaultCategories()
+  if (!Array.isArray(merged.thoughts)) merged.thoughts = []
   return merged
 }
 
@@ -485,3 +487,57 @@ export const isReflectionEmpty = (key: DayKey) => {
   return !r || !(r.wentWell || r.hindered || r.changeTomorrow || r.rating)
 }
 
+
+// MARK: Мысли
+
+export const thoughtList = () => state.thoughts
+
+export function addThought(text: string, kind: ThoughtKind = guessKind(text)): Thought {
+  const now = Date.now()
+  const t: Thought = { id: uid(), text: text.trim(), kind, hits: [now], createdAt: now, status: 'active', resolvedAt: null, snoozedUntil: null, breakdown: null, outcome: '' }
+  state.thoughts.unshift(t)
+  commit()
+  return t
+}
+
+/** «Подумал ещё раз». Отпущенная или решённая мысль, к которой вернулся, снова становится активной. */
+export function bumpThought(t: Thought) {
+  t.hits.push(Date.now())
+  if (t.status !== 'active') { t.status = 'active'; t.resolvedAt = null }
+  commit()
+}
+
+/** Убирает последний повтор (если «+» нажат случайно). */
+export function undoBump(t: Thought) {
+  if (t.hits.length > 1) { t.hits.pop(); commit() }
+}
+
+export function updateThought(t: Thought, patch: Partial<Pick<Thought, 'text' | 'kind' | 'breakdown'>>) { Object.assign(t, patch); commit() }
+
+export function resolveThought(t: Thought, status: 'done' | 'released', outcome = '') {
+  t.status = status
+  t.resolvedAt = Date.now()
+  if (outcome) t.outcome = outcome
+  commit()
+}
+
+export function reopenThought(t: Thought) { t.status = 'active'; t.resolvedAt = null; commit() }
+
+export function snoozeThought(t: Thought, days = 7) { t.snoozedUntil = Date.now() + days * 86400000; commit() }
+
+export function deleteThought(t: Thought) { state.thoughts = state.thoughts.filter((x) => x !== t); commit() }
+
+export function thoughtToTask(t: Thought, key: DayKey, title = t.text) {
+  addTask(key, title)
+  resolveThought(t, 'done', `Задача на ${key === todayKey() ? 'сегодня' : key === addDays(todayKey(), 1) ? 'завтра' : 'день ' + key}: ${title}`)
+}
+
+export function thoughtToFocus(t: Thought) {
+  const start = periodRange('week', todayKey())[0]
+  const count = state.focuses.filter((f) => f.period === 'week' && f.periodStart === start).length
+  state.focuses.push({ id: uid(), title: t.text, why: '', period: 'week', periodStart: start, parentId: null, status: 'active', result: '', order: count, createdAt: Date.now() })
+  resolveThought(t, 'done', `Фокус недели: ${t.text}`)
+}
+
+export const hotThoughts = (now = Date.now()) => state.thoughts.filter((t) => isHot(t, now))
+  .sort((a, b) => hitsWithin(b.hits, now, HOT_DAYS) - hitsWithin(a.hits, now, HOT_DAYS))

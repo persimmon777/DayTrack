@@ -9,6 +9,7 @@ import { ReminderEditor } from '../sheets/more'
 import { SessionBanner } from '../SessionBanner'
 import { PlanStatusCard, FocusStrip, StreakLine, AdviceCard, ProjectNudge, RemindersCard, TasksCard, ChangesCard } from './PlanCards'
 import { PlanCalendar } from './PlanCalendar'
+import { HotThoughtsCard } from '../thoughts/Thoughts'
 import { useNow } from '../hooks'
 import { addDays, DayKey, todayKey, windowOf } from '../../core/time'
 import type { Block } from '../../data/model'
@@ -55,6 +56,7 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
         {isToday && <StreakLine />}
         <FocusStrip dayKey={dayKey} />
         {isToday && <ProjectNudge />}
+        {isToday && <HotThoughtsCard />}
         {dayKey >= todayKey() && <AdviceCard dayKey={dayKey} now={now} />}
         <PlanStatusCard day={d} planned={sum.current.plannedMinutes} />
         <RemindersCard dayKey={dayKey} showUpcoming={isToday} />

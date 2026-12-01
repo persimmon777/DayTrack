@@ -34,6 +34,8 @@ export function exportSnapshot(s: State): any {
     energyMarks: s.energy.map((m) => ({ uuid: m.id, at: iso(m.at), dayKey: m.day, energy: m.energy, mood: m.mood })),
     reflections: Object.values(s.reflections).map((r) => ({ dayKey: r.day, wentWell: r.wentWell, hindered: r.hindered, changeTomorrow: r.changeTomorrow, rating: r.rating, updatedAt: iso(r.updatedAt) })),
     projects: s.projects.map((p) => ({ uuid: p.id, title: p.title, why: p.why, categoryUUID: p.categoryId ?? undefined, minimumMinutes: p.minimum, ifThen: p.ifThen, stepsJSON: JSON.stringify(p.steps.map((x) => ({ id: x.id, title: x.title, minutes: x.minutes, isDone: x.done }))), createdAt: iso(p.createdAt), lastWorkedAt: iso(p.lastWorkedAt), isArchived: p.archived, nudgeOn: p.nudgeOn, nudgeMinute: p.nudgeMinute, sortOrder: p.order })),
+    // Только в веб-версии: iOS-приложение незнакомые поля пропускает.
+    webThoughts: s.thoughts,
     webSettings: s.settings,
   }
 }
@@ -61,6 +63,7 @@ export function importSnapshot(j: any, current: State): State {
   s.energy = (j.energyMarks ?? []).map((m: any) => ({ id: m.uuid, at: ms(m.at)!, day: m.dayKey, energy: m.energy, mood: m.mood }))
   for (const r of j.reflections ?? []) s.reflections[r.dayKey] = { day: r.dayKey, wentWell: r.wentWell ?? '', hindered: r.hindered ?? '', changeTomorrow: r.changeTomorrow ?? '', rating: r.rating ?? 0, updatedAt: ms(r.updatedAt) ?? Date.now() }
   s.projects = (j.projects ?? []).map((p: any) => ({ id: p.uuid, title: p.title, why: p.why ?? '', categoryId: p.categoryUUID ?? null, minimum: p.minimumMinutes ?? 5, ifThen: p.ifThen ?? '', steps: (JSON.parse(p.stepsJSON || '[]') as any[]).map((x) => ({ id: x.id, title: x.title, minutes: x.minutes, done: !!x.isDone })), createdAt: ms(p.createdAt) ?? Date.now(), lastWorkedAt: ms(p.lastWorkedAt), archived: !!p.isArchived, nudgeOn: p.nudgeOn !== false, nudgeMinute: p.nudgeMinute ?? 1140, order: p.sortOrder ?? 0 }))
+  s.thoughts = Array.isArray(j.webThoughts) ? j.webThoughts : current.thoughts
   return s
 }
 

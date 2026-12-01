@@ -5,6 +5,8 @@ import { periodRange, PeriodKind, shiftPeriod } from '../core/periods'
 import { balanceGroups, groupOf, reasonTitle } from '../core/kinds'
 import { defaultPrompt } from './defaults'
 import type { Focus } from './model'
+import { kindInfo } from '../core/thoughts'
+import { dateOfKey } from '../core/time'
 
 export const promptText = () => getState().settings.prompt?.trim() || defaultPrompt
 
@@ -145,5 +147,24 @@ function periodReport(kind: PeriodKind, range: [DayKey, DayKey]): string {
     const played = daysInRange(range[0], range[1]).flatMap((d) => d.facts).filter((f) => f.categoryId === games.id).reduce((a, f) => a + minutesBetween(f.start, f.end), 0)
     if (played) lines.push('', `Игры за период: ${duration(played)}`)
   }
+  lines.push(...thoughtLines(range))
   return lines.join('\n')
+}
+
+/** Мысли, к которым возвращался в этот период: сначала самые частые. */
+function thoughtLines(range: [DayKey, DayKey]): string[] {
+  const from = dateOfKey(range[0]).getTime()
+  const to = dateOfKey(range[1]).getTime() + 86400000
+  const list = getState().thoughts.map((t) => ({ t, n: t.hits.filter((h) => h >= from && h < to).length }))
+    .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 12)
+  if (!list.length) return []
+  const lines = ['', 'МЫСЛИ, КОТОРЫЕ ВОЗВРАЩАЛИСЬ (сколько раз думал о них за период)']
+  for (const { t, n } of list) {
+    let line = `- ${t.text} [${kindInfo(t.kind).title.toLowerCase()}]: ${n}`
+    if (t.status === 'released') line += ', отпустил'
+    else if (t.status === 'done') line += `, решено${t.outcome ? ` (${t.outcome})` : ''}`
+    if (t.breakdown?.can) line += `. Что могу сделать: ${t.breakdown.can}`
+    lines.push(line)
+  }
+  return lines
 }
