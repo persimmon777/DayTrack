@@ -10,6 +10,7 @@ import { fmtDay, todayKey, type DayKey } from '../../core/time'
 import { mediaForLesson } from '../../data/media'
 import { MediaAttach } from '../media/Media'
 import { ProgramReview } from './Review'
+import { hasMaterials, materialsPrompt } from '../../data/lessonPrompts'
 
 const plural = (n: number, one: string, few: string, many: string) => {
   const m10 = n % 10, m100 = n % 100
@@ -151,7 +152,7 @@ export function ProgramInfo(props: { id: string }) {
                   {lessons.map((l) => (
                     <div class={`lesson-row ${run ? 'tappable' : ''}`} onClick={() => { if (run) openSheet(() => <LessonSheet runId={run.id} lessonId={l.id} />) }}>
                       <span class={`check ${done.has(l.id) ? 'on' : ''}`}>{done.has(l.id) ? '✓' : p.lessons.indexOf(l) + 1}</span>
-                      <span class="grow">{l.title} <span class="muted small">· {l.minutes} мин{run && S.lessonNote(run, l.id).trim() ? ' · 📝' : ''}{run && S.mediaOf({ kind: 'lesson', runId: run.id, lessonId: l.id }).length ? ' · 📎' : ''}{!run && mediaForLesson(l.id).length ? ` · ${mediaForLesson(l.id).map((k) => k === 'photo' ? '📷' : k === 'audio' ? '🎙️' : '🎥').join('')}` : ''}</span></span>
+                      <span class="grow">{l.title} <span class="muted small">· {l.minutes} мин{run && S.lessonNote(run, l.id).trim() ? ' · 📝' : ''}{run && S.mediaOf({ kind: 'lesson', runId: run.id, lessonId: l.id }).length ? ' · 📎' : ''}{!run && mediaForLesson(l.id).length ? ` · ${mediaForLesson(l.id).map((k) => k === 'photo' ? '📷' : k === 'audio' ? '🎙️' : '🎥').join('')}` : ''}{hasMaterials(l.id) ? ' · 🤖' : ''}</span></span>
                     </div>
                   ))}
                 </div>
@@ -200,6 +201,16 @@ export function LessonSheet(props: { runId: string; lessonId: string }) {
       <Card>
         {lesson.steps.map((s, i) => <p class="lesson-step">{lesson.steps.length > 1 && <b>{i + 1}. </b>}{s}</p>)}
       </Card>
+      {hasMaterials(lesson.id) && (
+        <button class="card materials-btn" onClick={() => {
+          navigator.clipboard.writeText(materialsPrompt(p, lesson))
+            .then(() => toast('Запрос скопирован — вставь его в чат с нейросетью'))
+            .catch(() => toast('Не удалось скопировать'))
+        }}>
+          <b>🤖 Материалы для задания</b>
+          <span class="muted small">Скопировать запрос: нейросеть подберёт тексты, темы или примеры для этого занятия. Само задание делаешь ты.</span>
+        </button>
+      )}
       <Group title="📝 Заметки" footer={`${lesson.reflect ? `Подсказка: ${lesson.reflect} ` : ''}Сохраняется само. Пиши сколько угодно — списки, ответы, наблюдения. Заметки попадут в отчёт для нейросети.`}>
         <textarea class="row-input lesson-notes" rows={6} value={note} placeholder={lesson.reflect ?? 'Как прошло?'}
           onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; setNote(v); S.setLessonNote(run, lesson.id, v) }} />
