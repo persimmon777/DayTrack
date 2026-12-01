@@ -102,10 +102,9 @@ export function ProgramInfo(props: { id: string }) {
       </Card>
 
       <Card>
-        <b>Чего ждать после программы</b>
+        <b>Результат</b>
         <ul class="effect-list">{p.effect.gains.map((g) => <li>{g}</li>)}</ul>
-        <p class="muted small"><b>Честно о границах.</b> {p.effect.limits}</p>
-        <p class="muted small">Результат — при прохождении большей части занятий. Пропуски ничего не обнуляют, но эффект зависит от практики.</p>
+        <p class="muted small"><b>Границы:</b> {p.effect.limits} Результат — если пройти большую часть занятий.</p>
       </Card>
 
       {run && (
