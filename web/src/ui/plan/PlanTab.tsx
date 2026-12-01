@@ -10,6 +10,7 @@ import { SessionBanner } from '../SessionBanner'
 import { PlanStatusCard, FocusStrip, StreakLine, AdviceCard, ProjectNudge, RemindersCard, TasksCard, ChangesCard } from './PlanCards'
 import { PlanCalendar } from './PlanCalendar'
 import { HotThoughtsCard } from '../thoughts/Thoughts'
+import { PracticeCard } from '../programs/Programs'
 import { useNow } from '../hooks'
 import { addDays, DayKey, todayKey, windowOf } from '../../core/time'
 import type { Block } from '../../data/model'
@@ -59,6 +60,7 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
         {isToday && <HotThoughtsCard />}
         {dayKey >= todayKey() && <AdviceCard dayKey={dayKey} now={now} />}
         <PlanStatusCard day={d} planned={sum.current.plannedMinutes} />
+        {isToday && <PracticeCard dayKey={dayKey} />}
         <RemindersCard dayKey={dayKey} showUpcoming={isToday} />
         <TasksCard dayKey={dayKey} day={d} />
         <Timeline window={win} titles={['План']} hourHeight={30} now={isToday ? now : null}

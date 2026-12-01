@@ -54,6 +54,14 @@ export interface Thought {
   outcome: string
 }
 
+export type ProgramRunStatus = 'active' | 'paused' | 'done' | 'dropped'
+export interface ProgramLogEntry { lessonId: string; day: DayKey; at: number; note: string }
+/** Запущенная программа развития. Содержание программ — в data/programs.ts. */
+export interface ProgramRun {
+  id: ID; programId: string; startedAt: number; startDay: DayKey; status: ProgramRunStatus
+  weekdays: number[]; log: ProgramLogEntry[]; finishedAt: number | null
+}
+
 export type SessionMode = 'rest' | 'focus' | 'game'
 export interface Session { mode: SessionMode; startedAt: number; endsAt: number; label: string; projectId: ID | null }
 
@@ -87,6 +95,7 @@ export interface State {
   reflections: Record<string, Reflection>
   projects: Project[]
   thoughts: Thought[]
+  programRuns: ProgramRun[]
   settings: Settings
   session: Session | null
   onboardingDone: boolean

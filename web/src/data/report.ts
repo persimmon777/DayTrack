@@ -6,6 +6,7 @@ import { balanceGroups, groupOf, reasonTitle } from '../core/kinds'
 import { defaultPrompt } from './defaults'
 import type { Focus } from './model'
 import { kindInfo } from '../core/thoughts'
+import { programById } from './programs'
 import { dateOfKey } from '../core/time'
 
 export const promptText = () => getState().settings.prompt?.trim() || defaultPrompt
@@ -147,6 +148,7 @@ function periodReport(kind: PeriodKind, range: [DayKey, DayKey]): string {
     const played = daysInRange(range[0], range[1]).flatMap((d) => d.facts).filter((f) => f.categoryId === games.id).reduce((a, f) => a + minutesBetween(f.start, f.end), 0)
     if (played) lines.push('', `Игры за период: ${duration(played)}`)
   }
+  lines.push(...programLines(range))
   lines.push(...thoughtLines(range))
   return lines.join('\n')
 }
@@ -167,4 +169,22 @@ function thoughtLines(range: [DayKey, DayKey]): string[] {
     lines.push(line)
   }
   return lines
+}
+
+/** Занятия программ развития за период и заметки к ним. */
+function programLines(range: [DayKey, DayKey]): string[] {
+  const out: string[] = []
+  for (const r of getState().programRuns) {
+    const p = programById(r.programId)
+    if (!p) continue
+    const entries = r.log.filter((l) => l.day >= range[0] && l.day <= range[1]).sort((a, b) => a.day - b.day)
+    if (!entries.length) continue
+    const total = new Set(r.log.map((l) => l.lessonId)).size
+    out.push(`- ${p.title}: занятий за период ${entries.length}, всего пройдено ${total} из ${p.lessons.length}`)
+    for (const e of entries) {
+      const lesson = p.lessons.find((l) => l.id === e.lessonId)
+      out.push(`  ${fmtDayTiny(e.day)}: ${lesson?.title ?? e.lessonId}${e.note ? ` — ${e.note}` : ''}`)
+    }
+  }
+  return out.length ? ['', 'ПРОГРАММЫ РАЗВИТИЯ', ...out] : []
 }

@@ -106,7 +106,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .advice-item { border-top: 0.5px solid var(--sep); padding-top: 8px; margin-top: 2px; }
 .advice-item p { margin: 4px 0; font-size: 15px; }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--fill2); white-space: nowrap; }
-.tag.done { background: color-mix(in srgb, var(--ok) 22%, transparent); }
+.tag.done { background: color-mix(in srgb, var(--ok) 22%, transparent); text-decoration: none; color: inherit; }
 .tag.warn { background: color-mix(in srgb, var(--warn) 22%, transparent); color: inherit; }
 .focus-row, .project { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 0.5px solid var(--sep); }
 .project .primary { align-self: flex-start; }
@@ -324,3 +324,20 @@ progress::-moz-progress-bar { background: var(--accent); }
 .row-buttons.wrap .primary, .row-buttons.wrap .secondary { flex: 1 1 auto; }
 .thought-kinds .chip { background: var(--card); }
 .thought-kinds .chip.on { background: var(--accent); color: #fff; }
+
+/* Программы развития */
+button.card.program-card { color: inherit; border-left: 4px solid var(--c); gap: 4px; }
+.card.program-head { background: color-mix(in srgb, var(--c) 12%, var(--card)); }
+.card.program-head p { margin: 0; line-height: 1.45; }
+.program-icon { font-size: 34px; }
+.chips.weekday-chips { border-top: 0; justify-content: space-between; padding: 10px 12px; }
+.weekday-chips .chip { flex: 1; text-align: center; }
+.week-body { padding: 4px 14px 10px; border-top: 0.5px solid var(--sep); display: flex; flex-direction: column; gap: 2px; }
+.week-body > p { margin: 4px 0 6px; }
+.lesson-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.lesson-row .check { font-size: 11px; color: var(--muted); }
+.lesson-row .check.on { color: #fff; }
+.lesson-title { margin: 4px 0 2px; font-size: 22px; }
+.lesson-step { margin: 0; line-height: 1.5; }
+.lesson-step + .lesson-step { margin-top: 8px; }
+.card.practice-card { background: color-mix(in srgb, var(--ok) 10%, var(--card)); }

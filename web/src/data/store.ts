@@ -1,5 +1,5 @@
 import { emptyState, defaultCategories } from './defaults'
-import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought } from './model'
+import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun } from './model'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
 import { emptyComparison, evaluate, DayComparison } from '../core/comparison'
@@ -8,6 +8,8 @@ import { defaultFirstWeekKey, periodRange, ruleApplies } from '../core/periods'
 import type { Reason, CategoryKind } from '../core/kinds'
 import { advise, Advice, AdviceAction, AdvisorBlock } from '../core/advisor'
 import { averageByHour, countLastDays, median, softStreak } from '../core/stats'
+import { dayStatus, defaultWeekdays, doneCount } from '../core/programs'
+import { programById } from './programs'
 import { guessKind, hitsWithin, isHot, HOT_DAYS, type ThoughtKind } from '../core/thoughts'
 
 const STORAGE_KEY = 'daytrack.v1'
@@ -36,6 +38,7 @@ function migrate(s: State): State {
   merged.settings.target = { ...base.settings.target, ...s.settings?.target }
   if (!merged.categories?.length) merged.categories = defaultCategories()
   if (!Array.isArray(merged.thoughts)) merged.thoughts = []
+  if (!Array.isArray(merged.programRuns)) merged.programRuns = []
   return merged
 }
 
@@ -541,3 +544,55 @@ export function thoughtToFocus(t: Thought) {
 
 export const hotThoughts = (now = Date.now()) => state.thoughts.filter((t) => isHot(t, now))
   .sort((a, b) => hitsWithin(b.hits, now, HOT_DAYS) - hitsWithin(a.hits, now, HOT_DAYS))
+
+// MARK: Программы развития
+
+export const activeRuns = () => state.programRuns.filter((r) => r.status === 'active' || r.status === 'paused')
+export const runOf = (programId: string) => state.programRuns.find((r) => r.programId === programId && (r.status === 'active' || r.status === 'paused'))
+
+export function startProgram(programId: string, weekdays: number[] = defaultWeekdays): ProgramRun {
+  const existing = runOf(programId)
+  if (existing) return existing
+  const r: ProgramRun = { id: uid(), programId, startedAt: Date.now(), startDay: todayKey(), status: 'active', weekdays: weekdays.length ? weekdays : defaultWeekdays, log: [], finishedAt: null }
+  state.programRuns.push(r)
+  commit()
+  return r
+}
+
+/** Следующее непройденное занятие программы. */
+export function nextLesson(r: ProgramRun) {
+  const p = programById(r.programId)
+  const done = new Set(r.log.map((l) => l.lessonId))
+  return p?.lessons.find((l) => !done.has(l.id))
+}
+
+export function completeLesson(r: ProgramRun, lessonId: string, note: string, key: DayKey = todayKey()) {
+  const prev = r.log.find((l) => l.lessonId === lessonId)
+  if (prev) prev.note = note
+  else r.log.push({ lessonId, day: key, at: Date.now(), note })
+  const p = programById(r.programId)
+  if (p && doneCount(r) >= p.lessons.length) { r.status = 'done'; r.finishedAt = Date.now() }
+  commit()
+}
+
+export function undoLesson(r: ProgramRun, lessonId: string) {
+  r.log = r.log.filter((l) => l.lessonId !== lessonId)
+  if (r.status === 'done') { r.status = 'active'; r.finishedAt = null }
+  commit()
+}
+
+export function setRunStatus(r: ProgramRun, status: ProgramRun['status']) {
+  r.status = status
+  r.finishedAt = status === 'done' || status === 'dropped' ? Date.now() : null
+  commit()
+}
+
+export function setRunWeekdays(r: ProgramRun, weekdays: number[]) { if (weekdays.length) { r.weekdays = weekdays; commit() } }
+
+/** Программы с занятием на этот день (и уже сделанные сегодня) — для карточки в плане. */
+export function practiceFor(key: DayKey) {
+  return state.programRuns.map((r) => {
+    const p = programById(r.programId)
+    return p ? { run: r, program: p, status: dayStatus(r, key, p.lessons.length) } : null
+  }).filter((x): x is NonNullable<typeof x> => !!x && (x.status === 'due' || x.status === 'doneToday'))
+}
