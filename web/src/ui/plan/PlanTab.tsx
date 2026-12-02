@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import * as S from '../../data/store'
 import { DayHeader } from '../DayHeader'
 import { Timeline, TimelineItem, scrollToHour } from '../Timeline'
-import { Fab } from '../kit'
+import { Fab, isFolded, setFolded } from '../kit'
 import { openSheet, toast } from '../sheets'
 import { BlockEditor, BlockDetail } from '../sheets/editors'
 import { ReminderEditor } from '../sheets/more'
@@ -20,6 +20,18 @@ export function planItem(b: Block, status?: string, ghost = false): TimelineItem
   const badge = ghost ? undefined : status === 'done' ? '✓' : status === 'partial' ? '◐' : status === 'missed' ? '✕' : undefined
   const color = status === 'done' ? '#2ecc71' : status === 'partial' ? '#f39c12' : '#e74c3c'
   return { id: b.id, title: (b.isFrog && !ghost ? '🐸 ' : '') + b.title, start: b.start, end: b.end, color: c?.color ?? '#7F8C8D', badge, badgeColor: color, ghost, ...(b.mix ? { color2: S.category(b.mix.categoryId)?.color, share: b.mix.share } : {}) }
+}
+
+const foldIds = ['thoughts', 'advice', 'status', 'practice', 'reminders', 'tasks', 'project', 'changes']
+
+/** «Свернуть всё / развернуть всё» для карточек над шкалой. */
+function FoldAll() {
+  const allFolded = foldIds.every(isFolded)
+  return (
+    <div class="fold-all">
+      <button class="link small" onClick={() => foldIds.forEach((id) => setFolded(id, !allFolded))}>{allFolded ? '▾ Развернуть карточки' : '▴ Свернуть карточки'}</button>
+    </div>
+  )
 }
 
 export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void }) {
@@ -54,6 +66,7 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
       <DayHeader dayKey={dayKey} onChange={props.setDayKey} onCalendar={() => setCalendar(true)} />
       <div class="content">
         <SessionBanner />
+        <FoldAll />
         {isToday && <StreakLine />}
         <FocusStrip dayKey={dayKey} />
         {isToday && <ProjectNudge />}

@@ -105,6 +105,8 @@ export interface Settings {
   theme: Theme
   prompt: string | null
   adviceCollapsed: boolean
+  /** Свёрнутые карточки на вкладке «План» (по id карточки). */
+  collapsedCards?: Record<string, boolean>
 }
 
 export interface State {

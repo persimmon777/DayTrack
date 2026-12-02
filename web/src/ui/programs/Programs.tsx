@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import * as S from '../../data/store'
 import type { ProgramRun } from '../../data/model'
 import { programs, programById, type Lesson } from '../../data/programs'
-import { Card, Group } from '../kit'
+import { Card, Fold, Group } from '../kit'
 import { Sheet, closeSheet, openSheet, toast } from '../sheets'
 import { useStore } from '../hooks'
 import { doneCount, missedBefore, weekdayChips, defaultWeekdays, MAX_ACTIVE } from '../../core/programs'
@@ -256,8 +256,7 @@ export function PracticeCard(props: { dayKey: DayKey }) {
   const extra = S.allRunsWithProgram().map(({ run, program }) => ({ run, program, nudges: nudgesFor(run, program, key) })).filter((x) => x.nudges.length)
   if (!today.length && !extra.length) return null
   return (
-    <Card class="practice-card">
-      <b>🌱 Практика на сегодня</b>
+    <Fold id="practice" class="practice-card" title="🌱 Практика на сегодня" right={<span class="muted small">{today.filter((x) => x.status === 'doneToday').length}/{today.length}</span>}>
       {today.map(({ run, program, status }) => {
         if (status === 'doneToday') {
           const last = [...run.log].reverse().find((l) => l.day === key)
@@ -278,6 +277,6 @@ export function PracticeCard(props: { dayKey: DayKey }) {
         )
       })}
       {extra.map(({ nudges }) => <NudgeRows items={nudges} />)}
-    </Card>
+    </Fold>
   )
 }

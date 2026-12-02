@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as S from '../../data/store'
 import type { Thought } from '../../data/model'
-import { Card, Group } from '../kit'
+import { Card, Fold, Group } from '../kit'
 import { Sheet, closeSheet, openSheet, toast } from '../sheets'
 import { useStore } from '../hooks'
 import { findSimilar, frequencyText, guessKind, hitsWithin, isFaded, isHot, kindInfo, lastHit, thoughtKinds, HOT_DAYS, HOT_HITS, type ThoughtKind } from '../../core/thoughts'
@@ -265,8 +265,7 @@ export function HotThoughtsCard() {
   const list = S.hotThoughts(now).slice(0, 2)
   if (!list.length) return null
   return (
-    <Card class="thoughts-card">
-      <b>💭 Мысли возвращаются</b>
+    <Fold id="thoughts" class="thoughts-card" title={`💭 Мысли возвращаются: ${list.length}`}>
       {list.map((t) => (
         <div class="advice-item">
           <p><b>{kindInfo(t.kind).icon} {t.text}</b> <span class="muted small">· {frequencyText(t.hits, now)}</span></p>
@@ -282,6 +281,6 @@ export function HotThoughtsCard() {
           </div>
         </div>
       ))}
-    </Card>
+    </Fold>
   )
 }

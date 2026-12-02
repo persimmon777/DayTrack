@@ -5,7 +5,7 @@ import { openSheet, closeSheet, Sheet } from './sheets'
 import { BlockEditor, BlockDetail, FactEditor } from './sheets/editors'
 import { ReminderEditor } from './sheets/more'
 import { useSwipe } from './swipe'
-import { DayKey, fmtDayLong, fmtMonth, fmtTime, resolve, todayKey, windowOf } from '../core/time'
+import { addDays, DayKey, fmtDayLong, fmtMonth, fmtTime, resolve, todayKey, windowOf } from '../core/time'
 import { daysIn, periodRange, shiftPeriod } from '../core/periods'
 
 /** Календарь месяца: день закрашен цветами категорий запланированного, в клетке — время самого раннего дела. */
@@ -63,9 +63,15 @@ export function CalendarTab(props: { onOpenDay: (k: DayKey) => void }) {
 
 /** Список дел дня по нажатию на клетку. */
 function DayPopup(props: { dayKey: DayKey; onOpenDay: (k: DayKey) => void }) {
-  const { dayKey } = props
+  // День внутри окна можно листать: свайпом влево-вправо или стрелками.
+  const [dayKey, setDayKey] = useState(props.dayKey)
+  const [dir, setDir] = useState<'next' | 'prev' | ''>('')
+  const step = (n: number) => { setDir(n > 0 ? 'next' : 'prev'); setDayKey((k) => addDays(k, n)) }
+  const swipe = useSwipe(() => step(-1), () => step(1))
   const entries = dayEntries(dayKey)
   const byFact = filledByFact(dayKey)
+  const fill = dayFill(entries)
+  const bg = fillBackground(fill.parts)
   const nextStart = () => {
     const last = Math.max(0, ...S.activeBlocks(S.day(dayKey)).map((b) => b.end))
     return last && last < windowOf(dayKey).end ? last : resolve(9, 0, dayKey)
@@ -73,8 +79,14 @@ function DayPopup(props: { dayKey: DayKey; onOpenDay: (k: DayKey) => void }) {
   const time = (e: (typeof entries)[number]) =>
     e.start === null ? 'весь день' : e.end !== null && e.end !== e.start ? `${fmtTime(e.start)}–${fmtTime(e.end)}` : fmtTime(e.start)
   return (
-    <Sheet title={fmtDayLong(dayKey)}>
-      <div class="group-body">
+    <Sheet title="День">
+      <div class="day-nav">
+        <button class="icon-btn" aria-label="Предыдущий день" onClick={() => step(-1)}>‹</button>
+        <span class="day-title">{fmtDayLong(dayKey)}</span>
+        <button class="icon-btn" aria-label="Следующий день" onClick={() => step(1)}>›</button>
+      </div>
+      {bg && <div class="bar popup-bar" style={{ background: bg }} />}
+      <div class={`group-body swipe-area slide-${dir}`} key={dayKey} {...swipe}>
         {byFact && <p class="pad muted small">По факту — вечерний разбор этого дня заполнен.</p>}
         {!entries.length && <p class="pad muted">На этот день ничего не запланировано.</p>}
         {entries.map((e) => (
@@ -89,6 +101,7 @@ function DayPopup(props: { dayKey: DayKey; onOpenDay: (k: DayKey) => void }) {
           </div>
         ))}
       </div>
+      <p class="muted small center-text">Дни листаются свайпом влево и вправо</p>
       <div class="sheet-actions">
         <button class="primary" onClick={() => openSheet(() => <BlockEditor dayKey={dayKey} start={nextStart()} />)}>＋ Запланировать на этот день</button>
         <div class="two">

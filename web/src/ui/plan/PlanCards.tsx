@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import * as S from '../../data/store'
 import type { Day, Task } from '../../data/model'
-import { Card } from '../kit'
+import { Card, Fold } from '../kit'
 import { DayKey, duration, fmtTime, pluralDays, addDays, todayKey, fmtDay } from '../../core/time'
 import { occurrences } from '../../core/periods'
 import { ruleTitle } from '../../core/advisor'
@@ -22,27 +22,23 @@ export function PlanStatusCard(props: { day?: Day; planned: number }) {
   }
   const items = [...byCat.values()].sort((a, b) => b.minutes - a.minutes)
   const total = Math.max(1, items.reduce((a, i) => a + i.minutes, 0))
-  return (
-    <Card>
-      {d?.lockedAt != null ? (
-        <>
-          <div class="card-head"><b>🔒 План зафиксирован в {fmtTime(d.lockedAt)}</b>
-            {S.canUnlock(d) && <button class="link small" onClick={() => S.unlock(d)}>Снять фиксацию</button>}</div>
-          <p class="muted small">Запланировано {duration(props.planned)}. Правки остаются возможны и попадают в журнал.</p>
-        </>
-      ) : blocks.length ? (
-        <>
-          <div class="card-head"><b>✏️ План — черновик</b><button class="primary small" onClick={() => S.lock(d!)}>План готов</button></div>
-          <p class="muted small">Запланировано {duration(props.planned)}. После фиксации правки будут видны в отчёте.</p>
-        </>
-      ) : <p class="muted">Плана на этот день пока нет. Нажми «+» или на шкалу.</p>}
-      {items.length > 0 && (
-        <>
-          <div class="bar">{items.map((i) => <span style={{ background: i.color, width: `${(i.minutes / total) * 100}%` }} />)}</div>
-          <div class="legend">{items.map((i) => <span><i style={{ background: i.color }} />{i.name} {duration(i.minutes)}</span>)}</div>
-        </>
-      )}
-    </Card>
+  const bar = items.length > 0 && (
+    <>
+      <div class="bar">{items.map((i) => <span style={{ background: i.color, width: `${(i.minutes / total) * 100}%` }} />)}</div>
+      <div class="legend">{items.map((i) => <span><i style={{ background: i.color }} />{i.name} {duration(i.minutes)}</span>)}</div>
+    </>
+  )
+  if (!blocks.length && d?.lockedAt == null) return <Card><p class="muted">Плана на этот день пока нет. Нажми «+» или на шкалу.</p></Card>
+  return d?.lockedAt != null ? (
+    <Fold id="status" title={`🔒 План зафиксирован в ${fmtTime(d.lockedAt)}`} right={S.canUnlock(d) && <button class="link small" onClick={() => S.unlock(d)}>Снять</button>}>
+      <p class="muted small">Запланировано {duration(props.planned)}. Правки остаются возможны и попадают в журнал.</p>
+      {bar}
+    </Fold>
+  ) : (
+    <Fold id="status" title="✏️ План — черновик" right={<button class="primary small" onClick={() => S.lock(d!)}>План готов</button>}>
+      <p class="muted small">Запланировано {duration(props.planned)}. После фиксации правки будут видны в отчёте.</p>
+      {bar}
+    </Fold>
   )
 }
 
@@ -64,13 +60,10 @@ export function AdviceCard(props: { dayKey: DayKey; now: number }) {
   const items = S.adviceFor(props.dayKey, props.now)
   const [why, setWhy] = useState<string | null>(null)
   if (!items.length) return null
-  const collapsed = st.settings.adviceCollapsed
+  void st
   return (
-    <Card class="advice">
-      <div class="card-head tappable" onClick={() => { st.settings.adviceCollapsed = !collapsed; S.commit() }}>
-        <b>💡 Подсказки: {items.length}</b><span class="muted">{collapsed ? '▾' : '▴'}</span>
-      </div>
-      {!collapsed && items.map((a) => (
+    <Fold id="advice" class="advice" title={`💡 Подсказки: ${items.length}`}>
+      {items.map((a) => (
         <div class="advice-item">
           <span class="muted small strong">{ruleTitle(a.rule)}</span>
           <p>{a.text}</p>
@@ -82,7 +75,7 @@ export function AdviceCard(props: { dayKey: DayKey; now: number }) {
           </div>
         </div>
       ))}
-    </Card>
+    </Fold>
   )
 }
 
@@ -91,12 +84,11 @@ export function ProjectNudge() {
   if (!p) return null
   const idle = S.daysIdle(p)
   return (
-    <Card class="nudge">
-      <b>↩️ {p.title}</b>
+    <Fold id="project" class="nudge" title={`↩️ ${p.title}`}>
       <p class="small">{idle >= 2 ? `${idle} дн. без движения. Не нужно наверстывать — достаточно ${p.minimum} минут сегодня, чтобы цепочка снова началась.` : `Вчера не получилось — сегодня главное не пропустить второй день подряд. ${p.minimum} минут достаточно.`}</p>
       {p.ifThen && <p class="muted small">Твой план: {p.ifThen}</p>}
       <button class="primary small" onClick={() => openSheet(() => <FocusStart projectId={p.id} minutes={p.minimum} />)}>▶ {p.minimum} минут сейчас</button>
-    </Card>
+    </Fold>
   )
 }
 
@@ -111,12 +103,12 @@ export function RemindersCard(props: { dayKey: DayKey; showUpcoming: boolean }) 
   if (!today.length && !upcoming.length) return null
   const time = (m: number | null) => (m === null ? 'весь день' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
   return (
-    <Card>
-      {today.length > 0 && <b>Напоминания</b>}
+    <Fold id="reminders" title={`🔔 Напоминания${today.length ? `: ${today.length}` : ''}`} right={upcoming.length > 0 && <span class="muted small">скоро {upcoming.length}</span>}>
+      {today.length > 0 && <b>Сегодня</b>}
       {today.map((r) => <div class="list-row tappable" onClick={() => openSheet(() => <ReminderEditor reminder={r} dayKey={props.dayKey} />)}>🔔 {r.title} <span class="muted small">· {time(r.minute)}</span>{r.repeat !== 'none' && ' 🔁'}</div>)}
       {upcoming.length > 0 && <b class={today.length ? 'mt' : ''}>Скоро</b>}
       {upcoming.map(({ k, r }) => <div class="list-row tappable" onClick={() => openSheet(() => <ReminderEditor reminder={r} dayKey={props.dayKey} />)}>🔔 {r.title} <span class="muted small">· {k === addDays(todayKey(), 1) ? 'завтра' : fmtDay(k)} · {time(r.minute)}</span></div>)}
-    </Card>
+    </Fold>
   )
 }
 
@@ -125,8 +117,7 @@ export function TasksCard(props: { dayKey: DayKey; day?: Day }) {
   const tasks: Task[] = [...(props.day?.tasks ?? [])].sort((a, b) => a.order - b.order)
   const add = () => { const t = text.trim(); if (t) { S.addTask(props.dayKey, t); setText('') } }
   return (
-    <Card>
-      <div class="card-head"><b>Задачи без времени</b>{tasks.length > 0 && <span class="muted small">{tasks.filter((t) => t.done).length} из {tasks.length}</span>}</div>
+    <Fold id="tasks" title="Задачи без времени" right={tasks.length > 0 && <span class="muted small">{tasks.filter((t) => t.done).length} из {tasks.length}</span>}>
       {tasks.map((t) => {
         const c = S.category(t.categoryId)
         return (
@@ -139,16 +130,15 @@ export function TasksCard(props: { dayKey: DayKey; day?: Day }) {
         )
       })}
       <div class="task"><span class="check ghost">+</span><input class="inline-input" value={text} placeholder="Новая задача" onInput={(e) => setText((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} onBlur={add} /></div>
-    </Card>
+    </Fold>
   )
 }
 
 export function ChangesCard(props: { day?: Day }) {
   if (!props.day?.changes.length) return null
   return (
-    <Card>
-      <b>Правки плана после фиксации</b>
+    <Fold id="changes" title={`Правки плана после фиксации: ${props.day.changes.length}`}>
       {[...props.day.changes].sort((a, b) => a.at - b.at).map((c) => <div class="small list-row"><span class="muted">{fmtTime(c.at)}</span> {c.text}</div>)}
-    </Card>
+    </Fold>
   )
 }

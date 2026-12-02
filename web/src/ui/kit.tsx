@@ -1,12 +1,39 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useState } from 'preact/hooks'
-import { getState, focusAvailable } from '../data/store'
+import { getState, focusAvailable, commit } from '../data/store'
 import type { CategoryMix, ID } from '../data/model'
 import { reasons, Reason } from '../core/kinds'
 import { DayKey, duration } from '../core/time'
 
 export function Card(props: { children: ComponentChildren; class?: string; style?: JSX.CSSProperties }) {
   return <section class={`card ${props.class ?? ''}`} style={props.style}>{props.children}</section>
+}
+
+/** Свёрнута ли карточка (для подсказок учитываем старую настройку). */
+export function isFolded(id: string): boolean {
+  const st = getState().settings
+  return st.collapsedCards?.[id] ?? (id === 'advice' ? st.adviceCollapsed : false)
+}
+export function setFolded(id: string, value: boolean) {
+  const st = getState().settings
+  st.collapsedCards = { ...(st.collapsedCards ?? {}), [id]: value }
+  if (id === 'advice') st.adviceCollapsed = value
+  commit()
+}
+
+/** Карточка, которая сворачивается по нажатию на заголовок (▾/▴). Кнопки в `right` не сворачивают её. */
+export function Fold(props: { id: string; title: ComponentChildren; right?: ComponentChildren; children?: ComponentChildren; class?: string }) {
+  const folded = isFolded(props.id)
+  return (
+    <section class={`card fold ${folded ? 'folded' : ''} ${props.class ?? ''}`}>
+      <div class="card-head tappable fold-head" onClick={() => setFolded(props.id, !folded)}>
+        <b class="fold-title">{props.title}</b>
+        <span class="fold-right" onClick={(e) => e.stopPropagation()}>{props.right}</span>
+        <span class="fold-arrow" aria-label={folded ? 'Развернуть' : 'Свернуть'}>{folded ? '▾' : '▴'}</span>
+      </div>
+      {!folded && props.children}
+    </section>
+  )
 }
 
 export function Group(props: { title?: string; footer?: ComponentChildren; children: ComponentChildren }) {
