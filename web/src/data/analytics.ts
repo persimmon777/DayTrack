@@ -1,6 +1,7 @@
 import type { Day, ID } from './model'
-import { activeBlocks, category, getState, kindOf, summary, effectiveFocus } from './store'
-import { DayKey, fmtWeekdayShort, minutesBetween } from '../core/time'
+import { activeBlocks, category, getState, kindOf, summary, effectiveFocus, statsMix } from './store'
+import { unionMinutes } from '../core/alloc'
+import { DayKey, fmtWeekdayShort } from '../core/time'
 import { daysIn, PeriodKind } from '../core/periods'
 import { averageByHour, estimateRatios, minutesByCategory, minutesByKind, reasonCounts, StatsBlock, StatsFact } from '../core/stats'
 import { CategoryKind, groupOf, BalanceGroup, Reason } from '../core/kinds'
@@ -36,14 +37,14 @@ export function periodData(range: [DayKey, DayKey], kind: PeriodKind, now = Date
   const days = daysIn(range).map((key): DayPoint => {
     const d: Day | undefined = st.days[key]
     const s = summary(d, now)
-    const facts = (d?.facts ?? []).map((f): StatsFact => ({ start: f.start, end: f.end, categoryId: f.categoryId, kind: kindOf(f.categoryId), planId: f.blockId, reason: f.reason, focusId: d ? effectiveFocus(d, f) : null }))
-    const blocks = activeBlocks(d).map((b): StatsBlock => ({ id: b.id, start: b.start, end: b.end, categoryId: b.categoryId, kind: kindOf(b.categoryId), missReason: b.missReason, focusId: b.focusId }))
+    const facts = (d?.facts ?? []).map((f): StatsFact => ({ start: f.start, end: f.end, categoryId: f.categoryId, kind: kindOf(f.categoryId), mix: statsMix(f.mix), planId: f.blockId, reason: f.reason, focusId: d ? effectiveFocus(d, f) : null }))
+    const blocks = activeBlocks(d).map((b): StatsBlock => ({ id: b.id, start: b.start, end: b.end, categoryId: b.categoryId, kind: kindOf(b.categoryId), mix: statsMix(b.mix), missReason: b.missReason, focusId: b.focusId }))
     allFacts.push(...facts); allBlocks.push(...blocks)
     missed.push(...blocks.filter((b) => s.status(b.id)?.status === 'missed'))
     return {
       key, label: kind === 'week' ? fmtWeekdayShort(key) : String(key % 100), completion: s.current.completion,
       planned: s.current.plannedMinutes, credited: s.current.creditedMinutes,
-      fact: facts.reduce((a, f) => a + minutesBetween(f.start, f.end), 0), unplanned: s.current.unplannedMinutes, byKind: minutesByKind(facts),
+      fact: unionMinutes(facts), unplanned: s.current.unplannedMinutes, byKind: minutesByKind(facts),
     }
   })
   const factBy = minutesByCategory(allFacts), planBy = minutesByCategory(allBlocks), ratios = estimateRatios(allBlocks, allFacts)

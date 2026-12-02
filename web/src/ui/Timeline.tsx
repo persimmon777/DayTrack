@@ -1,7 +1,7 @@
 import { layout } from '../core/comparison'
 import { fmtRange, fmtTime } from '../core/time'
 
-export interface TimelineItem { id: string; title: string; start: number; end: number; color: string; badge?: string; badgeColor?: string; ghost?: boolean }
+export interface TimelineItem { id: string; title: string; start: number; end: number; color: string; badge?: string; badgeColor?: string; ghost?: boolean; /** Смежная категория: второй цвет и его доля. */ color2?: string; share?: number }
 export interface TimelineColumn { items: TimelineItem[]; onTapItem?: (id: string) => void; onTapSpace?: (time: number) => void }
 
 /** Шкала дня с одной или несколькими колонками рядом. */
@@ -43,8 +43,8 @@ export function Timeline(props: { window: { start: number; end: number }; column
                   const s = slots[idx]
                   const width = 100 / s.columnCount
                   return (
-                    <div class={`tl-block ${item.ghost ? 'ghost' : ''} ${compact ? 'compact' : ''}`}
-                      style={{ top, height, left: `calc(${s.column * width}% + 1px)`, width: `calc(${width}% - 2px)`, '--c': item.color } as never}
+                    <div class={`tl-block ${item.ghost ? 'ghost' : ''} ${compact ? 'compact' : ''} ${item.color2 ? 'mixed' : ''}`}
+                      style={{ top, height, left: `calc(${s.column * width}% + 1px)`, width: `calc(${width}% - 2px)`, '--c': item.color, ...(item.color2 ? { '--c2': item.color2, '--split': `${Math.round((1 - (item.share ?? 0.5)) * 100)}%` } : {}) } as never}
                       onClick={(e) => { e.stopPropagation(); if (!item.ghost) col.onTapItem?.(item.id) }}>
                       {compact
                         ? <span class="tl-line"><b>{item.ghost ? '↑ ' : ''}{item.title}</b> <span class="tl-time">{fmtRange(item.start, item.end)}</span></span>

@@ -7,6 +7,7 @@ import { defaultPrompt } from './defaults'
 import type { Focus } from './model'
 import { kindInfo } from '../core/thoughts'
 import { programById } from './programs'
+import { allocate } from '../core/alloc'
 import { mediaKinds, type MediaRef } from './media'
 import { dateOfKey } from '../core/time'
 
@@ -82,7 +83,7 @@ function dayReport(key: DayKey): string {
   }
   const planned: Record<string, number> = {}, fact: Record<string, number> = {}
   for (const b of blocks) { const g = groupOf(category(b.categoryId)?.kind ?? 'other'); planned[g] = (planned[g] ?? 0) + minutesBetween(b.start, b.end) }
-  for (const f of d?.facts ?? []) { const g = groupOf(category(f.categoryId)?.kind ?? 'other'); fact[g] = (fact[g] ?? 0) + minutesBetween(f.start, f.end) }
+  for (const p of allocate(d?.facts ?? [])) { const g = groupOf(category(p.categoryId)?.kind ?? 'other'); fact[g] = Math.round((fact[g] ?? 0) + p.minutes) }
   for (const g of balanceGroups) if (planned[g.id] || fact[g.id]) lines.push(`${g.title}: план ${duration(planned[g.id] ?? 0)}, факт ${duration(fact[g.id] ?? 0)}`)
   const tasks = [...(d?.tasks ?? [])].sort((a, b) => a.order - b.order)
   if (tasks.length) lines.push(`Задачи без времени: сделано ${tasks.filter((t) => t.done).length} из ${tasks.length}: ${tasks.map((t) => (t.done ? '✓ ' : '✗ ') + t.title).join('; ')}`)
@@ -148,7 +149,7 @@ function periodReport(kind: PeriodKind, range: [DayKey, DayKey]): string {
   }
   const games = st.categories.find((c) => c.name.toLowerCase() === 'игры')
   if (games) {
-    const played = daysInRange(range[0], range[1]).flatMap((d) => d.facts).filter((f) => f.categoryId === games.id).reduce((a, f) => a + minutesBetween(f.start, f.end), 0)
+    const played = Math.round(daysInRange(range[0], range[1]).flatMap((d) => allocate(d.facts)).filter((p) => p.categoryId === games.id).reduce((a, p) => a + p.minutes, 0))
     if (played) lines.push('', `Игры за период: ${duration(played)}`)
   }
   lines.push(...programLines(range))

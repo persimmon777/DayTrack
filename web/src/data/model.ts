@@ -13,9 +13,17 @@ export interface Block {
   id: ID; title: string; start: number; end: number; note: string; categoryId: ID | null
   baselineStart: number | null; baselineEnd: number | null; addedAfterLock: boolean; removedAt: number | null
   missReason: Reason | null; source: 'manual' | 'schedule' | 'template'; focusId: ID | null; isFrog: boolean
+  /** Смежная категория: доля времени (0.1–0.9), которая идёт во вторую категорию. */
+  mix?: CategoryMix | null
 }
+export interface CategoryMix { categoryId: ID; share: number }
 export interface Task { id: ID; title: string; estimate: number; done: boolean; order: number; createdAt: number; addedAfterLock: boolean; categoryId: ID | null; focusId: ID | null }
-export interface Fact { id: ID; title: string; start: number; end: number; note: string; reason: Reason | null; categoryId: ID | null; blockId: ID | null; focusId: ID | null; projectId: ID | null }
+export interface Fact {
+  id: ID; title: string; start: number; end: number; note: string; reason: Reason | null; categoryId: ID | null; blockId: ID | null; focusId: ID | null; projectId: ID | null
+  mix?: CategoryMix | null
+  /** Дело из плана сделано целиком, даже если заняло меньше запланированного. */
+  complete?: boolean
+}
 export interface Change { id: ID; at: number; kind: 'added' | 'removed' | 'edited'; text: string; blockId: ID | null }
 
 export interface Day {
@@ -33,7 +41,7 @@ export type FocusStatus = 'active' | 'done' | 'dropped'
 export const focusStatuses: { id: FocusStatus; title: string }[] = [
   { id: 'active', title: 'В работе' }, { id: 'done', title: 'Получилось' }, { id: 'dropped', title: 'Отложено' },
 ]
-export interface Focus { id: ID; title: string; why: string; period: FocusPeriod; periodStart: DayKey; parentId: ID | null; status: FocusStatus; result: string; order: number; createdAt: number }
+export interface Focus { id: ID; title: string; why: string; period: FocusPeriod; periodStart: DayKey; parentId: ID | null; status: FocusStatus; result: string; order: number; createdAt: number; /** Ключевые слова: дело с таким словом в названии привяжется к фокусу само. */ keywords?: string }
 
 export interface EnergyMark { id: ID; at: number; day: DayKey; energy: number; mood: number }
 export interface Reflection { day: DayKey; wentWell: string; hindered: string; changeTomorrow: string; rating: number; updatedAt: number }

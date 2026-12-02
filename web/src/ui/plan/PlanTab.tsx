@@ -19,7 +19,7 @@ export function planItem(b: Block, status?: string, ghost = false): TimelineItem
   const c = S.category(b.categoryId)
   const badge = ghost ? undefined : status === 'done' ? '✓' : status === 'partial' ? '◐' : status === 'missed' ? '✕' : undefined
   const color = status === 'done' ? '#2ecc71' : status === 'partial' ? '#f39c12' : '#e74c3c'
-  return { id: b.id, title: (b.isFrog && !ghost ? '🐸 ' : '') + b.title, start: b.start, end: b.end, color: c?.color ?? '#7F8C8D', badge, badgeColor: color, ghost }
+  return { id: b.id, title: (b.isFrog && !ghost ? '🐸 ' : '') + b.title, start: b.start, end: b.end, color: c?.color ?? '#7F8C8D', badge, badgeColor: color, ghost, ...(b.mix ? { color2: S.category(b.mix.categoryId)?.color, share: b.mix.share } : {}) }
 }
 
 export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void }) {

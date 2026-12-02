@@ -1,9 +1,10 @@
 import { emptyState, defaultCategories } from './defaults'
-import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun, ProgramMeasure, WeekReview } from './model'
+import type { Block, Category, CategoryMix, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun, ProgramMeasure, WeekReview } from './model'
+import { allocate, effectiveMinutes } from '../core/alloc'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
 import { emptyComparison, evaluate, DayComparison } from '../core/comparison'
-import { bestMatch, parseKeywords } from '../core/keywords'
+import { bestMatch, parseKeywords, words } from '../core/keywords'
 import { defaultFirstWeekKey, periodRange, ruleApplies } from '../core/periods'
 import type { Reason, CategoryKind } from '../core/kinds'
 import { advise, Advice, AdviceAction, AdvisorBlock } from '../core/advisor'
@@ -91,7 +92,7 @@ export interface DaySummary { current: DayComparison; baseline: DayComparison | 
 
 export function summary(d: Day | undefined, now = Date.now()): DaySummary {
   if (!d) return { current: emptyComparison, baseline: null, planWasEdited: false, status: () => undefined }
-  const facts = d.facts.map((f) => ({ id: f.id, planId: f.blockId, start: f.start, end: f.end }))
+  const facts = d.facts.map((f) => ({ id: f.id, planId: f.blockId, start: f.start, end: f.end, complete: f.complete }))
   const current = evaluate(activeBlocks(d).map((b) => ({ id: b.id, start: b.start, end: b.end, markedMissed: b.missReason !== null })), facts, now)
   const baseline = d.lockedAt !== null
     ? evaluate(d.blocks.filter((b) => b.baselineStart !== null).map((b) => ({ id: b.id, start: b.baselineStart!, end: b.baselineEnd!, markedMissed: b.missReason !== null || b.removedAt !== null })), facts, now)
@@ -138,14 +139,15 @@ function log(d: Day, kind: 'added' | 'removed' | 'edited', text: string, blockId
 
 // MARK: Блоки
 
-export interface BlockInput { title: string; categoryId: ID | null; start: number; end: number; note: string; focusId?: ID | null; isFrog?: boolean }
+export interface BlockInput { title: string; categoryId: ID | null; start: number; end: number; note: string; focusId?: ID | null; isFrog?: boolean; mix?: CategoryMix | null }
 
 export function addBlock(key: DayKey, input: BlockInput, source: Block['source'] = 'manual'): Block {
   const d = ensureDay(key)
   const b: Block = {
     id: uid(), title: input.title, start: input.start, end: input.end, note: input.note, categoryId: input.categoryId,
     baselineStart: null, baselineEnd: null, addedAfterLock: false, removedAt: null, missReason: null, source,
-    focusId: input.focusId ?? null, isFrog: false,
+    focusId: input.focusId === undefined ? matchFocus(input.title, key)?.id ?? null : input.focusId, isFrog: false,
+    ...(input.mix ? { mix: input.mix } : {}),
   }
   d.blocks.push(b)
   if (d.lockedAt !== null) { b.addedAfterLock = true; log(d, 'added', `Добавлен блок «${b.title}» ${fmtRange(b.start, b.end)}`, b.id) }
@@ -165,6 +167,7 @@ export function updateBlock(d: Day, b: Block, input: BlockInput) {
   } else d.planEditedAt = Date.now()
   Object.assign(b, { title: input.title, categoryId: input.categoryId, start: input.start, end: input.end, note: input.note })
   if (input.focusId !== undefined) b.focusId = input.focusId
+  if (input.mix !== undefined) b.mix = input.mix
   if (input.isFrog !== undefined) setFrog(d, b, input.isFrog)
   commit()
 }
@@ -190,12 +193,15 @@ export function setFrog(d: Day, b: Block, value: boolean) {
 
 // MARK: Факт
 
-export interface FactInput { title: string; categoryId: ID | null; start: number; end: number; reason: Reason | null; note: string; blockId: ID | null; focusId?: ID | null; projectId?: ID | null }
+export interface FactInput { title: string; categoryId: ID | null; start: number; end: number; reason: Reason | null; note: string; blockId: ID | null; focusId?: ID | null; projectId?: ID | null; mix?: CategoryMix | null; complete?: boolean }
 
 export function addFact(key: DayKey, input: FactInput): Fact {
   const d = ensureDay(key)
   if (d.lockedAt === null && d.blocks.length) lock(d)
   const f: Fact = { id: uid(), title: input.title, start: input.start, end: input.end, note: input.note, reason: input.reason, categoryId: input.categoryId, blockId: input.blockId, focusId: input.focusId ?? null, projectId: input.projectId ?? null }
+  const mix = input.mix !== undefined ? input.mix : blockOf(d, input.blockId)?.mix
+  if (mix) f.mix = mix
+  if (input.complete !== undefined && input.blockId) f.complete = input.complete
   d.facts.push(f)
   const b = blockOf(d, input.blockId)
   if (b) b.missReason = null
@@ -206,6 +212,8 @@ export function addFact(key: DayKey, input: FactInput): Fact {
 export function updateFact(d: Day, f: Fact, input: FactInput) {
   Object.assign(f, { title: input.title, categoryId: input.categoryId, start: input.start, end: input.end, reason: input.reason, note: input.note, blockId: input.blockId })
   if (input.focusId !== undefined) f.focusId = input.focusId
+  if (input.mix !== undefined) f.mix = input.mix
+  if (input.complete !== undefined) { if (input.blockId) f.complete = input.complete; else delete f.complete }
   const b = blockOf(d, input.blockId)
   if (b) b.missReason = null
   commit()
@@ -220,7 +228,7 @@ export const effectiveFocus = (d: Day, f: Fact) => f.focusId ?? blockOf(d, f.blo
 export function addTask(key: DayKey, title: string) {
   const d = ensureDay(key)
   const order = Math.max(-1, ...d.tasks.map((t) => t.order)) + 1
-  d.tasks.push({ id: uid(), title, estimate: 0, done: false, order, createdAt: Date.now(), addedAfterLock: d.lockedAt !== null, categoryId: matchCategory(title)?.id ?? null, focusId: null })
+  d.tasks.push({ id: uid(), title, estimate: 0, done: false, order, createdAt: Date.now(), addedAfterLock: d.lockedAt !== null, categoryId: matchCategory(title)?.id ?? null, focusId: matchFocus(title, key)?.id ?? null })
   commit()
 }
 export function toggleTask(t: Task) { t.done = !t.done; commit() }
@@ -233,6 +241,24 @@ export function matchCategory(title: string): Category | undefined {
   const i = bestMatch(title, active.map((c) => parseKeywords(c.keywords)))
   return i === null ? undefined : active[i]
 }
+
+/** Фокус по названию дела: ключевые слова фокуса, а если их нет — значимые слова из названия фокуса. Фокусы недели важнее фокусов месяца. */
+export function matchFocus(title: string, key: DayKey): Focus | undefined {
+  if (!title.trim()) return undefined
+  const list = state.focuses.filter((f) => f.status === 'active' && focusAvailable(f, key))
+    .sort((a, b) => (a.period === b.period ? a.order - b.order : a.period === 'week' ? -1 : 1))
+  const i = bestMatch(title, list.map(focusKeywords))
+  return i === null ? undefined : list[i]
+}
+
+const focusStop = new Set(['сделать', 'закончить', 'начать', 'неделю', 'неделя', 'месяц', 'каждый', 'каждую', 'больше', 'меньше', 'минимум', 'хотя', 'чтобы', 'который', 'которая'])
+export function focusKeywords(f: Focus): string[] {
+  if (f.keywords?.trim()) return parseKeywords(f.keywords)
+  return [...new Set(words(f.title).filter((w) => w.length >= 5 && !focusStop.has(w)).map((w) => w.slice(0, Math.max(5, w.length - 2))))]
+}
+
+/** Доли категорий дела для статистики: основная и смежная (если есть). */
+export const statsMix = (mix: CategoryMix | null | undefined) => (mix ? { ...mix, kind: kindOf(mix.categoryId) } : null)
 
 export const categoryInUse = (id: ID) => Object.values(state.days).some((d) =>
   d.blocks.some((b) => b.categoryId === id) || d.facts.some((f) => f.categoryId === id) || d.tasks.some((t) => t.categoryId === id))
@@ -315,7 +341,8 @@ export function focusProgress(focuses: Focus[], days: Day[]): Map<ID, FocusProgr
   }
   for (const d of days) {
     const s = summary(d)
-    for (const f of d.facts) { const id = effectiveFocus(d, f); if (id) add(id, minutesBetween(f.start, f.end)) }
+    const eff = effectiveMinutes(d.facts)
+    d.facts.forEach((f, i) => { const id = effectiveFocus(d, f); if (id) add(id, Math.round(eff[i])) })
     for (const b of activeBlocks(d)) if (b.focusId) add(b.focusId, 0, s.status(b.id)?.status === 'done' ? 1 : 0, 1)
     for (const t of d.tasks) if (t.focusId) add(t.focusId, 0, t.done ? 1 : 0, 1)
   }
@@ -393,11 +420,11 @@ export function gameWeekStats() {
   const [from, to] = periodRange('week', todayKey())
   const games = gamesCategory().id
   let played = 0, studied = 0
-  for (const d of daysInRange(from, to)) for (const f of d.facts) {
-    const m = minutesBetween(f.start, f.end)
-    if (f.categoryId === games) played += m
-    else if (kindOf(f.categoryId) === 'study') studied += m
+  for (const d of daysInRange(from, to)) for (const p of allocate(d.facts)) {
+    if (p.categoryId === games) played += p.minutes
+    else if (kindOf(p.categoryId) === 'study') studied += p.minutes
   }
+  played = Math.round(played); studied = Math.round(studied)
   return { played, studied }
 }
 
@@ -446,7 +473,8 @@ export function adviceFor(key: DayKey, now = Date.now()): Advice[] {
   if (ws < key) {
     const prev = daysInRange(ws, addDays(key, -1)).filter((x) => x.facts.length > 0)
     elapsed = prev.length
-    for (const d2 of prev) for (const f of d2.facts) if (kindOf(f.categoryId) === 'study') weekStudy += minutesBetween(f.start, f.end)
+    for (const d2 of prev) for (const p of allocate(d2.facts)) if (kindOf(p.categoryId) === 'study') weekStudy += p.minutes
+    weekStudy = Math.round(weekStudy)
   }
   const s = state.settings
   const dismissed = new Set(state.dismissedAdvice[key] ?? [])

@@ -99,5 +99,9 @@ export const lessonMedia: Record<string, MediaKind[]> = {
   'speaking.4.1': P, 'speaking.4.2': V, 'speaking.4.3': A, 'speaking.4.4': V, 'speaking.4.5': V,
   'systems.1.2': P, 'systems.1.3': P, 'systems.2.1': P, 'systems.2.2': P, 'systems.2.4': P, 'systems.3.1': P, 'systems.3.2': P, 'systems.4.1': P, 'systems.4.2': P, 'systems.4.3': P,
   'focus.1.1': P, 'focus.1.5': P,
+  'sociability.1.1': P, 'interest.2.1': P, 'questions.4.4': A,
+  'vocal.1.1': A, 'vocal.1.4': A, 'vocal.1.5': A, 'vocal.2.1': A, 'vocal.2.2': A, 'vocal.2.3': A, 'vocal.2.4': A, 'vocal.2.5': A,
+  'vocal.3.1': A, 'vocal.3.2': A, 'vocal.3.3': A, 'vocal.3.4': A, 'vocal.3.5': A,
+  'vocal.4.1': P, 'vocal.4.2': A, 'vocal.4.3': A, 'vocal.4.4': A, 'vocal.4.5': V,
 }
 export const mediaForLesson = (lessonId: string): MediaKind[] => lessonMedia[lessonId] ?? []

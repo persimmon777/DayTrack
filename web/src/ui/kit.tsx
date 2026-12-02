@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { getState, focusAvailable } from '../data/store'
-import type { ID } from '../data/model'
+import type { CategoryMix, ID } from '../data/model'
 import { reasons, Reason } from '../core/kinds'
 import { DayKey, duration } from '../core/time'
 
@@ -112,6 +112,28 @@ export function CategorySelect(props: { value: ID | null; onChange: (id: ID | nu
   const cats = getState().categories.filter((c) => !c.archived || c.id === props.value).sort((a, b) => a.order - b.order)
   return <Select label="Категория" value={props.value} onChange={props.onChange}
     options={[{ value: null, title: 'Без категории' }, ...cats.map((c) => ({ value: c.id as ID | null, title: `${c.symbol} ${c.name}` }))]} />
+}
+
+/** Смежная категория: часть времени дела засчитывается во вторую категорию (например, 60% быт и 40% отдых). */
+export function MixSelect(props: { primaryId: ID | null; value: CategoryMix | null; onChange: (m: CategoryMix | null) => void }) {
+  const cats = getState().categories.filter((c) => (!c.archived || c.id === props.value?.categoryId) && c.id !== props.primaryId).sort((a, b) => a.order - b.order)
+  const primary = getState().categories.find((c) => c.id === props.primaryId)
+  const second = getState().categories.find((c) => c.id === props.value?.categoryId)
+  const share = props.value?.share ?? 0.4
+  return (
+    <>
+      <Select label="Смежная категория" value={props.value?.categoryId ?? null} onChange={(id) => props.onChange(id ? { categoryId: id, share } : null)}
+        options={[{ value: null, title: 'Нет' }, ...cats.map((c) => ({ value: c.id as ID | null, title: `${c.symbol} ${c.name}` }))]} />
+      {props.value && second && (
+        <div class="mix-chips">
+          {[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((v) => (
+            <button class={`chip ${Math.abs(share - v) < 0.01 ? 'on' : ''}`} onClick={() => props.onChange({ categoryId: second.id, share: v })}>{Math.round(v * 100)}%</button>
+          ))}
+          <span class="mix-label">{primary ? `${primary.name} ${Math.round((1 - share) * 100)}%` : `Основная ${Math.round((1 - share) * 100)}%`} · {second.name} {Math.round(share * 100)}%</span>
+        </div>
+      )}
+    </>
+  )
 }
 
 export function FocusSelect(props: { dayKey: DayKey; value: ID | null; onChange: (id: ID | null) => void; noneTitle?: string }) {
