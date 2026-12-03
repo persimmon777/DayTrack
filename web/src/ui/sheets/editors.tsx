@@ -3,6 +3,7 @@ import { Sheet, closeSheet, replaceSheet } from '../sheets'
 import { Group, Row, TextRow, TimeRow, DateRow, CategorySelect, FocusSelect, MixSelect, ReasonSelect, DurationChips, Toggle, Select, CategoryBadge } from '../kit'
 import * as S from '../../data/store'
 import type { Block, CategoryMix, Fact, ID, Task } from '../../data/model'
+import { likingScale, likingTitle } from '../../core/liking'
 import { DayKey, duration, endAfter, fmtRange, minuteOfDay, minutesBetween, resolve, windowOf } from '../../core/time'
 import type { Reason } from '../../core/kinds'
 
@@ -135,6 +136,7 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
   const [mix, setMix] = useState<CategoryMix | null>(f ? f.mix ?? null : initialBlock?.mix ?? null)
   const [mixChosen, setMixChosen] = useState(!!f)
   const [complete, setComplete] = useState(f ? f.complete ?? false : true)
+  const [liking, setLiking] = useState<number | null>(f?.liking ?? null)
   const block = blocks.find((b) => b.id === blockId) ?? (f ? S.blockOf(d, blockId) : undefined)
   const fallback = block?.title ?? S.category(categoryId)?.name ?? ''
   const resolvedTitle = title.trim() || fallback
@@ -158,7 +160,7 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
     }
   }
   const save = () => {
-    const input = { title: resolvedTitle, categoryId, start, end, reason: reason ?? (unplanned ? 'other' as Reason : null), note, blockId, focusId, mix: mix && mix.categoryId !== categoryId ? mix : null, complete: blockId ? complete : undefined }
+    const input = { title: resolvedTitle, categoryId, start, end, reason: reason ?? (unplanned ? 'other' as Reason : null), note, blockId, focusId, mix: mix && mix.categoryId !== categoryId ? mix : null, complete: blockId ? complete : undefined, liking }
     if (f && d) S.updateFact(d, f, input)
     else S.addFact(props.dayKey, input)
     closeSheet()
@@ -183,6 +185,11 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
           <Toggle label="✓ Дело сделано полностью" checked={complete} onChange={setComplete} />
         </Group>
       )}
+      <Group title="Нравилось?" footer={liking === null ? 'Необязательно. Видно только в аналитике: сколько времени тебе нравится, а сколько нет.' : `${likingTitle(liking)[0].toUpperCase()}${likingTitle(liking).slice(1)}. Нажми ещё раз, чтобы убрать оценку.`}>
+        <div class="liking-row">
+          {likingScale.map((l) => <button class={liking === l.value ? 'on' : ''} aria-label={l.title} onClick={() => setLiking(liking === l.value ? null : l.value)}>{l.icon}</button>)}
+        </div>
+      </Group>
       <Group footer={!focusChosen && focusId ? 'Фокус подобран по названию дела.' : undefined}><FocusSelect dayKey={props.dayKey} value={focusId} onChange={(v) => { setFocusId(v); setFocusChosen(true) }} noneTitle={block?.focusId ? 'Как у блока плана' : 'Без фокуса'} /></Group>
       <Group title={unplanned ? 'Почему это появилось' : 'Если пошло не по плану'} footer={unplanned ? 'Необязательно. Если причину не выбрать, сохранится «Другое».' : undefined}>
         <ReasonSelect value={reason} onChange={setReason} noneTitle="Не указывать" />

@@ -419,3 +419,12 @@ button.card.materials-btn { color: inherit; gap: 2px; border: 1px dashed color-m
 .popup-bar { margin: 0 4px 10px; }
 .pad.center { text-align: center; }
 .center-text { text-align: center; margin: 2px 0 0; }
+
+/* Нравится — не нравится */
+.liking-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 12px; }
+.liking-row button { font-size: 26px; padding: 6px 0; border-radius: 12px; background: var(--fill1); filter: grayscale(0.6); opacity: 0.75; }
+.liking-row button.on { background: color-mix(in srgb, var(--accent) 18%, var(--card)); filter: none; opacity: 1; box-shadow: inset 0 0 0 2px var(--accent); }
+.liking-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 6px 0; }
+.liking-bar span { min-width: 2px; }
+.liking-cat { display: grid; grid-template-columns: 1fr 90px 44px; gap: 8px; align-items: center; padding: 4px 0; }
+.liking-cat .liking-bar { height: 8px; margin: 0; }

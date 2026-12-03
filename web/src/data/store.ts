@@ -39,6 +39,8 @@ function migrate(s: State): State {
   merged.settings.games = { ...base.settings.games, ...s.settings?.games }
   merged.settings.target = { ...base.settings.target, ...s.settings?.target }
   if (!merged.categories?.length) merged.categories = defaultCategories()
+  // Старый стандартный запрос с предположениями обо мне заменяем новым нейтральным (свой запрос не трогаем).
+  if (merged.settings?.prompt?.trim() === 'Ты профессиональный психолог и специалист по тайм-менеджменту, который работает со студентами. Ниже мой отчёт «план/факт» из приложения для планирования дня. Разбери его: что получилось хорошо, какие закономерности ты видишь (что сбивает меня с плана, как распределены учёба, отдых и сон, насколько точно я оцениваю время, как продвигаются мои фокусы) и дай 3 конкретных совета на следующий период. Будь доброжелательным и без упрёков: мне важно понять причины, а не почувствовать вину. Учитывай, что я склонен откладывать сложное, недооцениваю время на дела и мне трудно отдыхать без чувства вины.') merged.settings.prompt = null
   if (!Array.isArray(merged.thoughts)) merged.thoughts = []
   if (!Array.isArray(merged.programRuns)) merged.programRuns = []
   if (!merged.reflectionMedia || typeof merged.reflectionMedia !== 'object') merged.reflectionMedia = {}
@@ -193,7 +195,7 @@ export function setFrog(d: Day, b: Block, value: boolean) {
 
 // MARK: Факт
 
-export interface FactInput { title: string; categoryId: ID | null; start: number; end: number; reason: Reason | null; note: string; blockId: ID | null; focusId?: ID | null; projectId?: ID | null; mix?: CategoryMix | null; complete?: boolean }
+export interface FactInput { title: string; categoryId: ID | null; start: number; end: number; reason: Reason | null; note: string; blockId: ID | null; focusId?: ID | null; projectId?: ID | null; mix?: CategoryMix | null; complete?: boolean; liking?: number | null }
 
 export function addFact(key: DayKey, input: FactInput): Fact {
   const d = ensureDay(key)
@@ -202,6 +204,7 @@ export function addFact(key: DayKey, input: FactInput): Fact {
   const mix = input.mix !== undefined ? input.mix : blockOf(d, input.blockId)?.mix
   if (mix) f.mix = mix
   if (input.complete !== undefined && input.blockId) f.complete = input.complete
+  if (typeof input.liking === 'number') f.liking = input.liking
   d.facts.push(f)
   const b = blockOf(d, input.blockId)
   if (b) b.missReason = null
@@ -214,6 +217,7 @@ export function updateFact(d: Day, f: Fact, input: FactInput) {
   if (input.focusId !== undefined) f.focusId = input.focusId
   if (input.mix !== undefined) f.mix = input.mix
   if (input.complete !== undefined) { if (input.blockId) f.complete = input.complete; else delete f.complete }
+  if (input.liking !== undefined) { if (typeof input.liking === 'number') f.liking = input.liking; else delete f.liking }
   const b = blockOf(d, input.blockId)
   if (b) b.missReason = null
   commit()
