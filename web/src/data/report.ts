@@ -8,7 +8,7 @@ import type { Focus } from './model'
 import { kindInfo } from '../core/thoughts'
 import { programById } from './programs'
 import { allocate, mixLabel, unionMinutes } from '../core/alloc'
-import { likingStats, likingTitle } from '../core/liking'
+import { daySatisfaction, likingStats, likingTitle } from '../core/liking'
 import type { CategoryMix } from './model'
 import { mediaKinds, type MediaRef } from './media'
 import { dateOfKey } from '../core/time'
@@ -85,7 +85,7 @@ function dayReport(key: DayKey): string {
       const b = blocks.find((x) => x.id === f.blockId)
       if (b) extra.push(`по плану «${b.title}»${f.complete ? ', сделано полностью' : ''}`)
       else extra.push(`вне плана${f.reason ? `, причина: ${reasonTitle(f.reason).toLowerCase()}` : ''}`)
-      if (typeof f.liking === 'number') extra.push(likingTitle(f.liking))
+      if (typeof f.liking === 'number') extra.push(`нравилось на ${f.liking}/100 (${likingTitle(f.liking)})`)
       if (f.note.trim()) extra.push(`заметка: ${f.note.trim()}`)
       lines.push(`${fmtRange(f.start, f.end)} ${f.title} [${catLabel(f.categoryId, f.mix)}] — ${extra.join('; ')}`)
     }
@@ -125,7 +125,7 @@ function dayReport(key: DayKey): string {
   for (const p of allocate(facts)) { const g = groupOf(category(p.categoryId)?.kind ?? 'other'); fact[g] = (fact[g] ?? 0) + p.minutes }
   for (const g of balanceGroups) if (planned[g.id] || fact[g.id]) lines.push(`${g.title}: план ${duration(Math.round(planned[g.id] ?? 0))}, факт ${duration(Math.round(fact[g.id] ?? 0))}`)
   const lk = likingStats(facts)
-  if (lk.rated) lines.push(`Нравилось: ${percent(lk.liked / lk.rated)} оценённого времени, нейтрально ${percent(lk.neutral / lk.rated)}, не нравилось ${percent(lk.disliked / lk.rated)} (оценено ${duration(lk.rated)} из ${duration(lk.total)})`)
+  if (lk.rated) lines.push(`Удовлетворённость днём: ${daySatisfaction(lk) ?? `${lk.average} (оценено мало времени)`} из 100 — среднее моих оценок дел (1–100), взвешенное по времени. Нравилось (61–100) ${percent(lk.liked / lk.rated)} оценённого времени, нейтрально (41–60) ${percent(lk.neutral / lk.rated)}, не нравилось (1–40) ${percent(lk.disliked / lk.rated)}; оценено ${duration(lk.rated)} из ${duration(lk.total)}`)
   if (lines.length > totalsAt) lines.splice(totalsAt, 0, '', 'ИТОГИ ПО ВРЕМЕНИ (смежные категории разделены по долям)')
   const tasks = [...(d?.tasks ?? [])].sort((a, b) => a.order - b.order)
   if (tasks.length) lines.push(`Задачи без времени: сделано ${tasks.filter((t) => t.done).length} из ${tasks.length}: ${tasks.map((t) => (t.done ? '✓ ' : '✗ ') + t.title).join('; ')}`)
@@ -178,9 +178,11 @@ function periodReport(kind: PeriodKind, range: [DayKey, DayKey]): string {
   }
   if (data.liking.rated) {
     const L = data.liking
-    lines.push('', 'НРАВИТСЯ — НЕ НРАВИТСЯ (по времени, которое я оценил)')
-    lines.push(`Всего: нравилось ${percent(L.liked / L.rated)}, нейтрально ${percent(L.neutral / L.rated)}, не нравилось ${percent(L.disliked / L.rated)}; оценено ${duration(L.rated)} из ${duration(L.total)}`)
-    for (const c of data.likingByCategory.slice(0, 10)) lines.push(`${c.name}: нравилось ${percent(c.stats.liked / c.stats.rated)}, не нравилось ${percent(c.stats.disliked / c.stats.rated)} (оценено ${duration(c.stats.rated)})`)
+    lines.push('', 'УДОВЛЕТВОРЁННОСТЬ (мои оценки дел 1–100, среднее взвешено по времени)')
+    lines.push(`За период: ${L.average} из 100; нравилось (61–100) ${percent(L.liked / L.rated)}, нейтрально ${percent(L.neutral / L.rated)}, не нравилось (1–40) ${percent(L.disliked / L.rated)}; оценено ${duration(L.rated)} из ${duration(L.total)}`)
+    const byDay = data.days.filter((x) => x.satisfaction !== null)
+    if (byDay.length) lines.push(`По дням: ${byDay.map((x) => `${fmtDayTiny(x.key)} — ${x.satisfaction}`).join(', ')}`)
+    for (const c of data.likingByCategory.slice(0, 10)) lines.push(`${c.name}: ${c.stats.average} из 100 (оценено ${duration(c.stats.rated)})`)
   }
   if (data.bestEnergyHours.length) lines.push('', `Больше всего энергии в часы: ${data.bestEnergyHours.map((h) => `${h}:00`).join(', ')}`)
   const refl = Object.values(st.reflections).filter((r) => r.day >= range[0] && r.day <= range[1] && (r.wentWell || r.hindered || r.changeTomorrow || r.rating)).sort((a, b) => a.day - b.day)

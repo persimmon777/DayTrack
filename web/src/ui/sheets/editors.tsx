@@ -3,7 +3,7 @@ import { Sheet, closeSheet, replaceSheet } from '../sheets'
 import { Group, Row, TextRow, TimeRow, DateRow, CategorySelect, FocusSelect, MixSelect, ReasonSelect, DurationChips, Toggle, Select, CategoryBadge } from '../kit'
 import * as S from '../../data/store'
 import type { Block, CategoryMix, Fact, ID, Task } from '../../data/model'
-import { likingScale, likingTitle } from '../../core/liking'
+import { likingColor, likingTitle } from '../../core/liking'
 import { DayKey, duration, endAfter, fmtRange, minuteOfDay, minutesBetween, resolve, windowOf } from '../../core/time'
 import type { Reason } from '../../core/kinds'
 
@@ -185,9 +185,16 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
           <Toggle label="✓ Дело сделано полностью" checked={complete} onChange={setComplete} />
         </Group>
       )}
-      <Group title="Нравилось?" footer={liking === null ? 'Необязательно. Видно только в аналитике: сколько времени тебе нравится, а сколько нет.' : `${likingTitle(liking)[0].toUpperCase()}${likingTitle(liking).slice(1)}. Нажми ещё раз, чтобы убрать оценку.`}>
-        <div class="liking-row">
-          {likingScale.map((l) => <button class={liking === l.value ? 'on' : ''} aria-label={l.title} onClick={() => setLiking(liking === l.value ? null : l.value)}>{l.icon}</button>)}
+      <Group title="Насколько нравилось" footer={liking === null ? 'Необязательно. Сдвинь ползунок — оценка видна только в аналитике и отчётах.' : 'Видно только в аналитике и отчётах.'}>
+        <div class={`liking-slider ${liking === null ? 'unset' : ''}`}>
+          <div class="liking-value">
+            {liking === null ? <span class="muted">Не оценено</span> : <><b style={{ color: likingColor(liking) }}>{liking}</b><span class="muted"> / 100 · {likingTitle(liking)}</span></>}
+            {liking !== null && <button class="link small muted push" onClick={() => setLiking(null)}>Убрать</button>}
+          </div>
+          <input type="range" min={1} max={100} step={1} value={liking ?? 50}
+            onInput={(e) => setLiking(Number((e.target as HTMLInputElement).value))}
+            onPointerDown={() => { if (liking === null) setLiking(50) }} />
+          <div class="scale-labels"><span>не нравилось</span><span>нравилось</span></div>
         </div>
       </Group>
       <Group footer={!focusChosen && focusId ? 'Фокус подобран по названию дела.' : undefined}><FocusSelect dayKey={props.dayKey} value={focusId} onChange={(v) => { setFocusId(v); setFocusChosen(true) }} noneTitle={block?.focusId ? 'Как у блока плана' : 'Без фокуса'} /></Group>

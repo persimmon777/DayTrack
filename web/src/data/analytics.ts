@@ -1,7 +1,7 @@
 import type { Day, ID } from './model'
 import { activeBlocks, category, getState, kindOf, summary, effectiveFocus, statsMix } from './store'
 import { effectiveMinutes, unionMinutes } from '../core/alloc'
-import { likingStats, type LikingStats } from '../core/liking'
+import { daySatisfaction, likingStats, type LikingStats } from '../core/liking'
 import { DayKey, fmtWeekdayShort } from '../core/time'
 import { daysIn, PeriodKind } from '../core/periods'
 import { averageByHour, estimateRatios, minutesByCategory, minutesByKind, reasonCounts, StatsBlock, StatsFact } from '../core/stats'
@@ -10,6 +10,8 @@ import { CategoryKind, groupOf, BalanceGroup, Reason } from '../core/kinds'
 export interface DayPoint {
   key: DayKey; label: string; completion: number | null; planned: number; credited: number
   fact: number; unplanned: number; byKind: Partial<Record<CategoryKind, number>>
+  /** Удовлетворённость днём 1–100 (null — мало оценок). */
+  satisfaction: number | null
 }
 export interface CategoryLine { id: string; name: string; color: string; planned: number; fact: number; ratio: number | null }
 
@@ -53,6 +55,7 @@ export function periodData(range: [DayKey, DayKey], kind: PeriodKind, now = Date
       key, label: kind === 'week' ? fmtWeekdayShort(key) : String(key % 100), completion: s.current.completion,
       planned: s.current.plannedMinutes, credited: s.current.creditedMinutes,
       fact: unionMinutes(facts), unplanned: s.current.unplannedMinutes, byKind: minutesByKind(facts),
+      satisfaction: daySatisfaction(likingStats(d?.facts ?? [])),
     }
   })
   const factBy = minutesByCategory(allFacts), planBy = minutesByCategory(allBlocks), ratios = estimateRatios(allBlocks, allFacts)

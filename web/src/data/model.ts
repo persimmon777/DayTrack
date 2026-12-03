@@ -23,7 +23,7 @@ export interface Fact {
   mix?: CategoryMix | null
   /** Дело из плана сделано целиком, даже если заняло меньше запланированного. */
   complete?: boolean
-  /** Нравилось ли: −2…+2. Показывается только в аналитике и отчётах. */
+  /** Нравилось ли: 1–100. Показывается только в аналитике и отчётах. */
   liking?: number | null
 }
 export interface Change { id: ID; at: number; kind: 'added' | 'removed' | 'edited'; text: string; blockId: ID | null }
@@ -109,6 +109,8 @@ export interface Settings {
   adviceCollapsed: boolean
   /** Свёрнутые карточки на вкладке «План» (по id карточки). */
   collapsedCards?: Record<string, boolean>
+  /** Оценки «нравится» уже переведены в шкалу 1–100. */
+  likingV2?: boolean
 }
 
 export interface State {

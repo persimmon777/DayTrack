@@ -1,6 +1,7 @@
 import { emptyState, defaultCategories } from './defaults'
 import type { Block, Category, CategoryMix, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun, ProgramMeasure, WeekReview } from './model'
 import { allocate, effectiveMinutes } from '../core/alloc'
+import { fromOldLiking } from '../core/liking'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
 import { emptyComparison, evaluate, DayComparison } from '../core/comparison'
@@ -41,6 +42,10 @@ function migrate(s: State): State {
   if (!merged.categories?.length) merged.categories = defaultCategories()
   // Старый стандартный запрос с предположениями обо мне заменяем новым нейтральным (свой запрос не трогаем).
   if (merged.settings?.prompt?.trim() === 'Ты профессиональный психолог и специалист по тайм-менеджменту, который работает со студентами. Ниже мой отчёт «план/факт» из приложения для планирования дня. Разбери его: что получилось хорошо, какие закономерности ты видишь (что сбивает меня с плана, как распределены учёба, отдых и сон, насколько точно я оцениваю время, как продвигаются мои фокусы) и дай 3 конкретных совета на следующий период. Будь доброжелательным и без упрёков: мне важно понять причины, а не почувствовать вину. Учитывай, что я склонен откладывать сложное, недооцениваю время на дела и мне трудно отдыхать без чувства вины.') merged.settings.prompt = null
+  if (!merged.settings.likingV2) {
+    for (const d of Object.values(merged.days ?? {})) for (const f of d.facts) if (typeof f.liking === 'number' && f.liking >= -2 && f.liking <= 2) f.liking = fromOldLiking(f.liking)
+    merged.settings.likingV2 = true
+  }
   if (!Array.isArray(merged.thoughts)) merged.thoughts = []
   if (!Array.isArray(merged.programRuns)) merged.programRuns = []
   if (!merged.reflectionMedia || typeof merged.reflectionMedia !== 'object') merged.reflectionMedia = {}

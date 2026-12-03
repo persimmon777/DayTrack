@@ -89,7 +89,7 @@ function DayAnalytics(props: { dayKey: DayKey }) {
         { items: plan, onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />) },
         { items: facts, onTapItem: (id) => { const f = d?.facts.find((x) => x.id === id); if (f) openSheet(() => <FactEditor dayKey={dayKey} fact={f} />) } },
       ]} />
-      <LikingCard stats={likingStats(d?.facts ?? [])} title="Нравилось ли в этот день" hideEmpty />
+      <LikingCard stats={likingStats(d?.facts ?? [])} title="Удовлетворённость днём" hideEmpty isDay />
       {d?.changes.length ? <Card><b>Правки плана после фиксации</b>{[...d.changes].sort((a, b) => a.at - b.at).map((x) => <div class="small list-row"><span class="muted">{fmtTime(x.at)}</span> {x.text}</div>)}</Card> : null}
       <Card>
         {marks.length > 0 && <><b>Энергия и настроение</b>{marks.map((m) => <div class="list-row small"><span class="muted mono">{fmtTime(m.at)}</span><span class="grow" />⚡ {m.energy} · 🙂 {m.mood}</div>)}</>}
@@ -156,7 +156,7 @@ function PeriodAnalytics(props: { range: [DayKey, DayKey]; kind: PeriodKind; onD
           </Card>
         </>
       )}
-      <LikingCard stats={data.liking} categories={data.likingByCategory} />
+      <LikingCard stats={data.liking} categories={data.likingByCategory} days={data.days} />
       {data.categories.some((c) => c.planned > 0) && <Card><b>План и факт по категориям, часы</b><PlanFactBars lines={data.categories.slice(0, 8)} /></Card>}
       {focuses.length > 0 && (
         <Card><b>Фокусы</b>
