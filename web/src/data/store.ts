@@ -241,6 +241,51 @@ export function addTask(key: DayKey, title: string) {
   commit()
 }
 export function toggleTask(t: Task) { t.done = !t.done; commit() }
+
+/**
+ * Перенос невыполненных задач без времени на сегодня.
+ * В прошлом дне задача остаётся с пометкой «перенесена» (история и отчёт не теряются), в сегодняшнем появляется копия.
+ * Если сегодня уже есть невыполненная задача с тем же названием, копию не создаём.
+ * При первом запуске переносятся задачи только со вчерашнего дня, а не весь старый архив.
+ */
+export function carryOverTasks(today: DayKey = todayKey()): number {
+  if (state.settings.carryTasks === false) return 0
+  let changed = false
+  if (state.settings.carrySince === undefined) { state.settings.carrySince = addDays(today, -1); changed = true }
+  const since = state.settings.carrySince
+  const past = Object.values(state.days).filter((d) => d.key < today && d.key >= since).sort((a, b) => a.key - b.key)
+  const copies: Task[] = []
+  for (const d of past) {
+    for (const t of [...d.tasks].sort((a, b) => a.order - b.order)) {
+      if (t.done || t.carriedTo !== undefined) continue
+      t.carriedTo = today
+      changed = true
+      const same = (x: Task) => !x.done && x.title.trim().toLowerCase() === t.title.trim().toLowerCase()
+      if (state.days[today]?.tasks.some(same) || copies.some(same)) continue
+      copies.push({
+        id: uid(), title: t.title, estimate: t.estimate, done: false, order: 0, createdAt: t.createdAt, addedAfterLock: false,
+        categoryId: t.categoryId, focusId: t.focusId, carriedFrom: t.carriedFrom ?? d.key, carryCount: (t.carryCount ?? 0) + 1,
+      })
+    }
+  }
+  if (copies.length) {
+    // Перенесённые встают наверх списка в том же порядке, что и были.
+    const target = ensureDay(today)
+    const base = Math.min(0, ...target.tasks.map((x) => x.order)) - copies.length
+    copies.forEach((c, i) => { c.order = base + i })
+    target.tasks.push(...copies)
+  }
+  if (changed) commit()
+  return copies.length
+}
+
+/** Включить или выключить перенос. При включении переносятся задачи начиная со вчерашнего дня. */
+export function setCarryTasks(on: boolean) {
+  state.settings.carryTasks = on
+  if (on) state.settings.carrySince = addDays(todayKey(), -1)
+  commit()
+  if (on) carryOverTasks()
+}
 export function deleteTask(d: Day, t: Task) { d.tasks = d.tasks.filter((x) => x !== t); commit() }
 
 // MARK: Категории по ключевым словам
@@ -353,7 +398,7 @@ export function focusProgress(focuses: Focus[], days: Day[]): Map<ID, FocusProgr
     const eff = effectiveMinutes(d.facts)
     d.facts.forEach((f, i) => { const id = effectiveFocus(d, f); if (id) add(id, Math.round(eff[i])) })
     for (const b of activeBlocks(d)) if (b.focusId) add(b.focusId, 0, s.status(b.id)?.status === 'done' ? 1 : 0, 1)
-    for (const t of d.tasks) if (t.focusId) add(t.focusId, 0, t.done ? 1 : 0, 1)
+    for (const t of d.tasks) if (t.focusId && t.carriedTo === undefined) add(t.focusId, 0, t.done ? 1 : 0, 1)
   }
   return result
 }

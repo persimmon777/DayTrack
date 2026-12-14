@@ -433,3 +433,6 @@ button.card.materials-btn { color: inherit; gap: 2px; border: 1px dashed color-m
 .liking-bar span { min-width: 2px; }
 .liking-cat { display: grid; grid-template-columns: 1fr 90px 44px; gap: 8px; align-items: center; padding: 4px 0; }
 .liking-cat .liking-bar { height: 8px; margin: 0; }
+.task.carried { opacity: 0.6; }
+.carry-mark { width: 26px; text-align: center; color: var(--muted); flex: none; }
+.task .block { display: block; margin-top: 1px; }

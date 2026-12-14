@@ -1,8 +1,13 @@
 import { render } from 'preact'
 import { App } from './ui/App'
 import { startScheduler } from './data/notifications'
-import { persist } from './data/store'
+import { carryOverTasks, persist } from './data/store'
 import './styles.css'
+
+// Невыполненные задачи без времени с прошлых дней переезжают на сегодня: при запуске, при возвращении в приложение и после полуночи.
+carryOverTasks()
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') carryOverTasks() })
+window.setInterval(() => carryOverTasks(), 60000)
 
 render(<App />, document.getElementById('app')!)
 

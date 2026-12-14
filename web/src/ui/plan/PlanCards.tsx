@@ -114,21 +114,35 @@ export function RemindersCard(props: { dayKey: DayKey; showUpcoming: boolean }) 
 
 export function TasksCard(props: { dayKey: DayKey; day?: Day }) {
   const [text, setText] = useState('')
-  const tasks: Task[] = [...(props.day?.tasks ?? [])].sort((a, b) => a.order - b.order)
+  const all: Task[] = [...(props.day?.tasks ?? [])].sort((a, b) => a.order - b.order)
+  // Перенесённые в другой день показываем внизу серыми, без галочки, и не считаем в «сделано из».
+  const tasks = all.filter((t) => t.carriedTo === undefined)
+  const moved = all.filter((t) => t.carriedTo !== undefined)
   const add = () => { const t = text.trim(); if (t) { S.addTask(props.dayKey, t); setText('') } }
+  const dayName = (k: DayKey) => (k === todayKey() ? 'сегодня' : k === addDays(todayKey(), -1) ? 'вчера' : k === addDays(props.dayKey, 1) ? 'следующий день' : fmtDay(k))
   return (
     <Fold id="tasks" title="Задачи без времени" right={tasks.length > 0 && <span class="muted small">{tasks.filter((t) => t.done).length} из {tasks.length}</span>}>
       {tasks.map((t) => {
         const c = S.category(t.categoryId)
+        const count = t.carryCount ?? 0
         return (
           <div class="task">
             <button class={`check ${t.done ? 'on' : ''}`} onClick={() => S.toggleTask(t)}>{t.done ? '✓' : ''}</button>
             <span class={`grow tappable ${t.done ? 'done' : ''}`} onClick={() => openSheet(() => <TaskEditor dayKey={props.dayKey} task={t} />)}>
               {c && <i class="dot" style={{ background: c.color }} />}{t.title}{t.estimate > 0 && <span class="muted small"> {duration(t.estimate)}</span>}
+              {t.carriedFrom !== undefined && !t.done && (
+                <span class="muted small block">↪ с {dayName(t.carriedFrom)}{count >= 3 ? ` · переносится ${count}-й раз — может, разбить на шаг поменьше или удалить?` : ''}</span>
+              )}
             </span>
           </div>
         )
       })}
+      {moved.map((t) => (
+        <div class="task carried">
+          <span class="carry-mark">→</span>
+          <span class="grow muted">{t.title} <span class="small">· не сделана, перенесена на {dayName(t.carriedTo!)}</span></span>
+        </div>
+      ))}
       <div class="task"><span class="check ghost">+</span><input class="inline-input" value={text} placeholder="Новая задача" onInput={(e) => setText((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} onBlur={add} /></div>
     </Fold>
   )

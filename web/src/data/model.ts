@@ -17,7 +17,14 @@ export interface Block {
   mix?: CategoryMix | null
 }
 export interface CategoryMix { categoryId: ID; share: number }
-export interface Task { id: ID; title: string; estimate: number; done: boolean; order: number; createdAt: number; addedAfterLock: boolean; categoryId: ID | null; focusId: ID | null }
+export interface Task {
+  id: ID; title: string; estimate: number; done: boolean; order: number; createdAt: number; addedAfterLock: boolean; categoryId: ID | null; focusId: ID | null
+  /** Не сделана и перенесена на этот день (у исходной задачи в прошлом дне). */
+  carriedTo?: DayKey
+  /** Копия перенесённой задачи: в какой день задача появилась впервые и сколько раз переносилась. */
+  carriedFrom?: DayKey
+  carryCount?: number
+}
 export interface Fact {
   id: ID; title: string; start: number; end: number; note: string; reason: Reason | null; categoryId: ID | null; blockId: ID | null; focusId: ID | null; projectId: ID | null
   mix?: CategoryMix | null
@@ -111,6 +118,10 @@ export interface Settings {
   collapsedCards?: Record<string, boolean>
   /** Оценки «нравится» уже переведены в шкалу 1–100. */
   likingV2?: boolean
+  /** Переносить невыполненные задачи без времени на следующий день (по умолчанию да). */
+  carryTasks?: boolean
+  /** С какого дня переносить: задачи из более старых дней не трогаем (чтобы не вывалить старый архив). */
+  carrySince?: DayKey
 }
 
 export interface State {

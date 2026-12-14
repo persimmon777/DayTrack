@@ -128,7 +128,13 @@ function dayReport(key: DayKey): string {
   if (lk.rated) lines.push(`Удовлетворённость днём: ${daySatisfaction(lk) ?? `${lk.average} (оценено мало времени)`} из 100 — среднее моих оценок дел (1–100), взвешенное по времени. Нравилось (61–100) ${percent(lk.liked / lk.rated)} оценённого времени, нейтрально (41–60) ${percent(lk.neutral / lk.rated)}, не нравилось (1–40) ${percent(lk.disliked / lk.rated)}; оценено ${duration(lk.rated)} из ${duration(lk.total)}`)
   if (lines.length > totalsAt) lines.splice(totalsAt, 0, '', 'ИТОГИ ПО ВРЕМЕНИ (смежные категории разделены по долям)')
   const tasks = [...(d?.tasks ?? [])].sort((a, b) => a.order - b.order)
-  if (tasks.length) lines.push(`Задачи без времени: сделано ${tasks.filter((t) => t.done).length} из ${tasks.length}: ${tasks.map((t) => (t.done ? '✓ ' : '✗ ') + t.title).join('; ')}`)
+  if (tasks.length) {
+    const own = tasks.filter((t) => t.carriedTo === undefined)
+    const moved = tasks.filter((t) => t.carriedTo !== undefined)
+    const label = (t: typeof tasks[number]) => `${t.done ? '✓' : '✗'} ${t.title}${t.carriedFrom ? ` (перенесена с ${fmtDayTiny(t.carriedFrom)}${(t.carryCount ?? 1) > 1 ? `, переносится ${t.carryCount}-й раз` : ''})` : ''}`
+    if (own.length) lines.push(`Задачи без времени: сделано ${own.filter((t) => t.done).length} из ${own.length}: ${own.map(label).join('; ')}`)
+    if (moved.length) lines.push(`Не сделаны и перенесены на следующий день: ${moved.map((t) => t.title).join('; ')}`)
+  }
   const marks = st.energy.filter((m) => m.day === key).sort((a, b) => a.at - b.at)
   if (marks.length) lines.push(`Энергия и настроение (из 5): ${marks.map((m) => `${fmtTime(m.at)} — энергия ${m.energy}, настроение ${m.mood}`).join('; ')}`)
   const r = st.reflections[key]

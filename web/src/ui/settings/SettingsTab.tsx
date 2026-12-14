@@ -40,6 +40,9 @@ export function SettingsTab() {
       <header class="topbar"><span class="spacer" /><span class="day-title">Настройки</span><span class="spacer" /></header>
       <div class="content">
         <Group title="План">{item('categories', '🗂️')}{item('schedule', '🗓️')}{item('templates', '📋')}{item('reminders', '🔔')}</Group>
+        <Group footer="Невыполненные задачи без времени сами переезжают на следующий день. В прошлом дне они остаются с пометкой «перенесена», чтобы отчёт и история не терялись.">
+          <Toggle label="↪ Переносить невыполненные задачи" checked={S.getState().settings.carryTasks !== false} onChange={(v) => S.setCarryTasks(v)} />
+        </Group>
         <Group title="Подсказки и вид">{item('advisor', '💡')}{item('theme', '🎨')}</Group>
         <Group title="Напоминания и игры">{item('notifications', '🔕')}{item('target', '🥧')}{item('games', '🎮')}</Group>
         <Group title="Аналитика">{item('prompt', '💬')}</Group>
