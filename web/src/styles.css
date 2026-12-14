@@ -436,3 +436,23 @@ button.card.materials-btn { color: inherit; gap: 2px; border: 1px dashed color-m
 .task.carried { opacity: 0.6; }
 .carry-mark { width: 26px; text-align: center; color: var(--muted); flex: none; }
 .task .block { display: block; margin-top: 1px; }
+
+/* Подбор хобби */
+.chips.wrap-chips { flex-wrap: wrap; overflow: visible; border-top: 0; }
+.chips.wrap-chips.tight { padding: 4px 0 0; }
+.chips.pad-chips { padding: 10px 12px; }
+.chip.on { background: var(--accent); color: #fff; }
+.chip.on.off-chip { background: var(--danger, #EB4D4B); }
+.rate-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-top: 0.5px solid var(--sep); }
+.group-body > .rate-row:first-child { border-top: 0; }
+.rate5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 0 2px; }
+.group-body > .rate5 { padding: 10px 12px; }
+.rate5 button { padding: 7px 0; border-radius: 10px; background: var(--fill1); font-variant-numeric: tabular-nums; }
+.rate5 button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.axis-row { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-top: 0.5px solid var(--sep); }
+.group-body > .axis-row:first-child { border-top: 0; }
+.hobby-card.chosen { box-shadow: inset 0 0 0 2px var(--accent); }
+.hobby-score { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.hobby-reasons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.warn-text { color: #D35400; margin: 0; }
+.trial-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 0.5px solid var(--sep); }

@@ -11,11 +11,11 @@ const resolveMinute = (minute: number, key: DayKey) => resolve(Math.floor(minute
 
 // MARK: Блок плана
 
-export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: number }) {
+export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: number; title?: string }) {
   const b = props.block
   const initialStart = b?.start ?? props.start ?? resolveMinute(540, props.dayKey)
-  const [title, setTitle] = useState(b?.title ?? '')
-  const [categoryId, setCategoryId] = useState<ID | null>(b?.categoryId ?? null)
+  const [title, setTitle] = useState(b?.title ?? props.title ?? '')
+  const [categoryId, setCategoryId] = useState<ID | null>(b?.categoryId ?? (props.title ? S.matchCategory(props.title)?.id ?? null : null))
   const [chosen, setChosen] = useState(!!b?.categoryId)
   const [dayKey, setDayKey] = useState(props.dayKey)
   const [startMin, setStartMin] = useState(minuteOfDay(initialStart))

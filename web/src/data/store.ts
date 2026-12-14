@@ -1,7 +1,8 @@
 import { emptyState, defaultCategories } from './defaults'
-import type { Block, Category, CategoryMix, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun, ProgramMeasure, WeekReview } from './model'
+import type { Block, Category, CategoryMix, Day, Fact, Focus, HobbyState, ID, Project, Session, SessionMode, State, Task, TemplateItem, Thought, ProgramRun, ProgramMeasure, WeekReview } from './model'
 import { allocate, effectiveMinutes } from '../core/alloc'
-import { fromOldLiking } from '../core/liking'
+import { fromOldLiking, likingStats } from '../core/liking'
+import { emptyAnswers, type AppSignal, type HobbyAnswers, type HobbyTrial } from '../core/hobbyMatch'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
 import { emptyComparison, evaluate, DayComparison } from '../core/comparison'
@@ -746,3 +747,62 @@ export function doneBooster(r: ProgramRun, days: number) {
 
 /** Все запущенные программы, включая завершённые (для замеров и закрепления после конца). */
 export const allRunsWithProgram = () => state.programRuns.map((run) => ({ run, program: programById(run.programId) })).filter((x): x is { run: ProgramRun; program: NonNullable<ReturnType<typeof programById>> } => !!x.program)
+
+// MARK: Подбор хобби
+
+export function hobbyState(): HobbyState {
+  if (!state.hobby) state.hobby = { answers: emptyAnswers(), chosen: [], custom: [], trials: [], matchedAt: null, createdAt: Date.now() }
+  return state.hobby
+}
+
+export function saveHobbyAnswers(patch: Partial<HobbyAnswers>) {
+  const h = hobbyState()
+  h.answers = { ...h.answers, ...patch }
+  commit()
+}
+
+export function markHobbyMatched() { hobbyState().matchedAt = Date.now(); commit() }
+
+export function toggleHobbyChoice(id: string) {
+  const h = hobbyState()
+  h.chosen = h.chosen.includes(id) ? h.chosen.filter((x) => x !== id) : [...h.chosen, id]
+  commit()
+}
+
+export function addCustomHobby(title: string): string {
+  const h = hobbyState()
+  const id = `custom-${uid()}`
+  h.custom.push({ id, title: title.trim() })
+  h.chosen.push(id)
+  commit()
+  return id
+}
+
+export function addHobbyTrial(t: Omit<HobbyTrial, 'id' | 'at'>) {
+  hobbyState().trials.push({ ...t, id: uid(), at: Date.now() })
+  commit()
+}
+
+export function deleteHobbyTrial(id: string) { const h = hobbyState(); h.trials = h.trials.filter((t) => t.id !== id); commit() }
+
+/** Начать заново: анкета остаётся, выбор и пробы очищаются. */
+export function resetHobby(keepAnswers: boolean) {
+  const h = hobbyState()
+  state.hobby = { answers: keepAnswers ? h.answers : emptyAnswers(), chosen: [], custom: [], trials: [], matchedAt: null, createdAt: Date.now() }
+  commit()
+}
+
+/** Средние оценки «нравилось» за 60 дней по типам занятий — подсказка, что уже откликается. */
+export function hobbyAppSignal(): AppSignal & { categories: { name: string; average: number; minutes: number }[] } {
+  const from = addDays(todayKey(), -60)
+  const facts = Object.values(state.days).filter((d) => d.key >= from).flatMap((d) => d.facts)
+  const pick = (kind: string) => {
+    const st = likingStats(facts.filter((f) => kindOf(f.categoryId) === kind))
+    return st.rated >= 60 && st.average !== null ? st.average : undefined
+  }
+  const categories = state.categories.map((c) => {
+    const st = likingStats(facts.filter((f) => f.categoryId === c.id))
+    return { name: c.name, average: st.average ?? -1, minutes: st.rated }
+  }).filter((c) => c.minutes >= 30).sort((a, b) => b.average - a.average)
+  return { body: pick('sport'), learn: pick('study'), rest: pick('rest'), categories }
+}

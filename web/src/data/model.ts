@@ -4,6 +4,7 @@ import type { AdviceRule } from '../core/advisor'
 import type { DayKey } from '../core/time'
 import type { ThoughtKind } from '../core/thoughts'
 import type { MediaRef } from './media'
+import type { HobbyAnswers, HobbyTrial } from '../core/hobbyMatch'
 
 export type ID = string
 
@@ -139,6 +140,8 @@ export interface State {
   programRuns: ProgramRun[]
   /** Вложения к вечернему разбору по дням. */
   reflectionMedia: Record<string, MediaRef[]>
+  /** Подбор хобби: анкета, выбранные для проб занятия и оценки попыток. */
+  hobby?: HobbyState
   settings: Settings
   session: Session | null
   onboardingDone: boolean
@@ -149,3 +152,15 @@ export interface State {
 
 export const uid = (): ID =>
   (crypto as Crypto & { randomUUID?: () => string }).randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`.toUpperCase()
+
+export interface HobbyState {
+  answers: HobbyAnswers
+  /** Какие занятия выбраны для проб (id из каталога или своё). */
+  chosen: string[]
+  /** Свои варианты, которых нет в каталоге. */
+  custom: { id: ID; title: string }[]
+  trials: HobbyTrial[]
+  /** Анкета заполнена и кандидаты подобраны. */
+  matchedAt: number | null
+  createdAt: number
+}

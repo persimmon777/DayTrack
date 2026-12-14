@@ -37,6 +37,7 @@ export function exportSnapshot(s: State): any {
     // Только в веб-версии: iOS-приложение незнакомые поля пропускает.
     webThoughts: s.thoughts,
     webProgramRuns: s.programRuns,
+    webHobby: s.hobby,
     webSettings: s.settings,
   }
 }
@@ -66,6 +67,7 @@ export function importSnapshot(j: any, current: State): State {
   s.projects = (j.projects ?? []).map((p: any) => ({ id: p.uuid, title: p.title, why: p.why ?? '', categoryId: p.categoryUUID ?? null, minimum: p.minimumMinutes ?? 5, ifThen: p.ifThen ?? '', steps: (JSON.parse(p.stepsJSON || '[]') as any[]).map((x) => ({ id: x.id, title: x.title, minutes: x.minutes, done: !!x.isDone })), createdAt: ms(p.createdAt) ?? Date.now(), lastWorkedAt: ms(p.lastWorkedAt), archived: !!p.isArchived, nudgeOn: p.nudgeOn !== false, nudgeMinute: p.nudgeMinute ?? 1140, order: p.sortOrder ?? 0 }))
   s.thoughts = Array.isArray(j.webThoughts) ? j.webThoughts : current.thoughts
   s.programRuns = Array.isArray(j.webProgramRuns) ? j.webProgramRuns : current.programRuns
+  s.hobby = j.webHobby && typeof j.webHobby === 'object' ? j.webHobby : current.hobby
   return s
 }
 
