@@ -28,12 +28,12 @@ export function Sheet(props: { title: string; onClose?: () => void; onSave?: () 
   const body = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; t: number; dy: number; active: boolean; allowed: boolean } | null>(null)
 
-  // Свайп вниз закрывает окно. Если содержимое прокручено, сначала оно прокручивается к началу.
+  // Окно закрывается только свайпом вниз, начатым с верхней части (полоска и заголовок).
+  // Свайп по содержимому только прокручивает его, чтобы окно нельзя было закрыть случайно при листании.
   const onTouchStart = (e: TouchEvent) => {
     if (e.touches.length !== 1) { drag.current = null; return }
-    const inHeader = !!(e.target as HTMLElement).closest('.sheet-header')
-    const atTop = (body.current?.scrollTop ?? 0) <= 0
-    drag.current = { y: e.touches[0].clientY, t: Date.now(), dy: 0, active: false, allowed: inHeader || atTop }
+    const inHeader = !!(e.target as HTMLElement).closest('.sheet-header, .sheet-grabber')
+    drag.current = { y: e.touches[0].clientY, t: Date.now(), dy: 0, active: false, allowed: inHeader }
   }
   const onTouchMove = (e: TouchEvent) => {
     const d = drag.current

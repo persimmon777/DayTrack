@@ -1,3 +1,4 @@
+import { MediaAttach } from '../media/Media'
 import { useState } from 'preact/hooks'
 import { Sheet, closeSheet, openSheet, toast } from '../sheets'
 import { Group, Row, TextRow, TimeRow, DateRow, Select, Toggle, ScalePicker, Segmented } from '../kit'
@@ -107,6 +108,8 @@ export function ReflectionSheet(props: { dayKey: DayKey }) {
       <Group title="Что получилось"><TextRow value={wentWell} onInput={setWentWell} placeholder="Даже маленькое считается" multiline /></Group>
       <Group title="Что помешало"><TextRow value={hindered} onInput={setHindered} placeholder="Без самокритики, просто факты" multiline /></Group>
       <Group title="Что изменю завтра"><TextRow value={change} onInput={setChange} placeholder="Одно конкретное действие" multiline /></Group>
+      <MediaAttach target={{ kind: 'reflection', day: props.dayKey }} kinds={['photo', 'audio', 'video']}
+        hint="Голосовая заметка вместо текста, фото записей в блокноте или видео-дневник. Хранится только на этом телефоне." />
       <Group title="Оценка дня">
         <div class="stars">{[1, 2, 3, 4, 5].map((l) => <button class={l <= rating ? 'on' : ''} onClick={() => setRating(l === rating ? 0 : l)}>{l <= rating ? '★' : '☆'}</button>)}</div>
       </Group>

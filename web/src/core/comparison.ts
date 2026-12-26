@@ -1,7 +1,8 @@
 import { minutesBetween } from './time'
+import { unionMinutes } from './alloc'
 
 export interface PlanSlot { id: string; start: number; end: number; markedMissed?: boolean }
-export interface FactSlot { id: string; planId?: string | null; start: number; end: number }
+export interface FactSlot { id: string; planId?: string | null; start: number; end: number; /** Дело сделано целиком, даже если быстрее плана. */ complete?: boolean }
 
 export type BlockStatus = 'done' | 'partial' | 'missed' | 'pending'
 
@@ -31,23 +32,24 @@ export const emptyComparison: DayComparison = { blocks: [], plannedMinutes: 0, c
 export function evaluate(plan: PlanSlot[], facts: FactSlot[], now: number): DayComparison {
   const ids = new Set(plan.map((p) => p.id))
   const byPlan = new Map<string, FactSlot[]>()
-  let unplanned = 0
+  let unplanned: number
   for (const fact of facts) {
     if (fact.planId && ids.has(fact.planId)) {
       const list = byPlan.get(fact.planId) ?? []
       list.push(fact)
       byPlan.set(fact.planId, list)
-    } else {
-      unplanned += minutesBetween(fact.start, fact.end)
     }
   }
+  unplanned = unionMinutes(facts.filter((f) => !(f.planId && ids.has(f.planId))))
   const blocks = plan.map((slot): BlockResult => {
     const planned = minutesBetween(slot.start, slot.end)
     const linked = byPlan.get(slot.id) ?? []
-    const factMinutes = linked.reduce((s, f) => s + minutesBetween(f.start, f.end), 0)
-    const credited = Math.min(factMinutes, planned)
+    // Пересекающиеся записи к одному блоку считаются один раз.
+    const factMinutes = unionMinutes(linked)
+    const complete = linked.some((f) => f.complete)
+    const credited = complete ? planned : Math.min(factMinutes, planned)
     let status: BlockStatus
-    if (factMinutes > 0) status = planned === 0 || credited >= planned * doneThreshold ? 'done' : 'partial'
+    if (factMinutes > 0 || complete) status = complete || planned === 0 || credited >= planned * doneThreshold ? 'done' : 'partial'
     else if (slot.markedMissed || slot.end <= now) status = 'missed'
     else status = 'pending'
     const firstStart = linked.length ? Math.min(...linked.map((f) => f.start)) : null

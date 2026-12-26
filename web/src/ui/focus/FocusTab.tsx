@@ -99,11 +99,12 @@ function FocusEditor(props: { focus?: Focus; period: FocusPeriod; start: DayKey;
   const [parentId, setParentId] = useState(f?.parentId ?? null)
   const [status, setStatus] = useState(f?.status ?? 'active')
   const [result, setResult] = useState(f?.result ?? '')
+  const [keywords, setKeywords] = useState(f?.keywords ?? '')
   const save = () => {
     if (!f && props.count >= 3 && !confirm(`Это будет ${props.count + 1}-й фокус. Когда фокусов много, внимание распыляется и ни один не получает достаточно времени. Точно всё это главное?`)) return
     const st = S.getState()
-    if (f) Object.assign(f, { title: title.trim(), why: why.trim(), parentId: props.period === 'week' ? parentId : null, status, result })
-    else st.focuses.push({ id: uid(), title: title.trim(), why: why.trim(), period: props.period, periodStart: props.start, parentId: props.period === 'week' ? parentId : null, status: 'active', result: '', order: props.count, createdAt: Date.now() })
+    if (f) Object.assign(f, { title: title.trim(), why: why.trim(), parentId: props.period === 'week' ? parentId : null, status, result, keywords: keywords.trim() })
+    else st.focuses.push({ id: uid(), title: title.trim(), why: why.trim(), period: props.period, periodStart: props.start, parentId: props.period === 'week' ? parentId : null, status: 'active', result: '', order: props.count, createdAt: Date.now(), keywords: keywords.trim() })
     S.commit()
     closeSheet()
   }
@@ -112,6 +113,9 @@ function FocusEditor(props: { focus?: Focus; period: FocusPeriod; start: DayKey;
       <Group footer="Ответ на «зачем» помогает не бросать, когда трудно: он будет виден рядом с фокусом.">
         <TextRow value={title} onInput={setTitle} placeholder={props.period === 'week' ? 'Например: дописать главу курсовой' : 'Например: сдать сессию без долгов'} autofocus={!f} />
         <TextRow value={why} onInput={setWhy} placeholder="Зачем это мне" multiline />
+      </Group>
+      <Group title="Ключевые слова" footer={keywords.trim() ? 'Через запятую. Дело, в названии которого есть такое слово, привяжется к фокусу само — как категории. Окончания можно не писать.' : `Через запятую, как у категорий. Если оставить пустым, подойдут слова из названия фокуса${title.trim() ? `: ${S.focusKeywords({ title, keywords: '' } as Focus).join(', ') || 'длинных слов нет'}` : ''}.`}>
+        <TextRow value={keywords} onInput={setKeywords} placeholder="Например: курсов, ооп, записк" />
       </Group>
       {props.period === 'week' && props.monthFocuses.length > 0 && (
         <Group><Select label="Шаг к фокусу месяца" value={parentId} onChange={setParentId} options={[{ value: null, title: 'Не связан' }, ...props.monthFocuses.map((m) => ({ value: m.id as string | null, title: m.title }))]} /></Group>

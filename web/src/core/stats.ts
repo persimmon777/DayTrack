@@ -1,21 +1,25 @@
 import { CategoryKind, Reason, reasons } from './kinds'
 import { addDays, DayKey, minutesBetween } from './time'
 import { weekStart } from './periods'
+import { allocate, type Mix } from './alloc'
 
-export interface StatsFact { start: number; end: number; categoryId: string | null; kind: CategoryKind; planId?: string | null; reason?: Reason | null; focusId?: string | null }
-export interface StatsBlock { id: string; start: number; end: number; categoryId: string | null; kind: CategoryKind; missReason?: Reason | null; focusId?: string | null }
+export interface StatsFact { start: number; end: number; categoryId: string | null; kind: CategoryKind; mix?: (Mix & { kind: CategoryKind }) | null; planId?: string | null; reason?: Reason | null; focusId?: string | null }
+export interface StatsBlock { id: string; start: number; end: number; categoryId: string | null; kind: CategoryKind; mix?: (Mix & { kind: CategoryKind }) | null; missReason?: Reason | null; focusId?: string | null }
 
 const mins = (x: { start: number; end: number }) => minutesBetween(x.start, x.end)
 
+/** Минуты по типам: пересечения делятся поровну, смежная категория получает свою долю. */
 export function minutesByKind(facts: StatsFact[]): Partial<Record<CategoryKind, number>> {
   const r: Partial<Record<CategoryKind, number>> = {}
-  for (const f of facts) r[f.kind] = (r[f.kind] ?? 0) + mins(f)
+  for (const p of allocate(facts)) { const k = p.kind ?? 'other'; r[k] = (r[k] ?? 0) + p.minutes }
+  for (const k in r) r[k as CategoryKind] = Math.round(r[k as CategoryKind]!)
   return r
 }
 
-export function minutesByCategory(items: { start: number; end: number; categoryId: string | null }[]): Map<string | null, number> {
+export function minutesByCategory(items: { start: number; end: number; categoryId: string | null; mix?: Mix | null }[]): Map<string | null, number> {
   const r = new Map<string | null, number>()
-  for (const f of items) r.set(f.categoryId, (r.get(f.categoryId) ?? 0) + mins(f))
+  for (const p of allocate(items)) r.set(p.categoryId, (r.get(p.categoryId) ?? 0) + p.minutes)
+  for (const [k, v] of r) r.set(k, Math.round(v))
   return r
 }
 

@@ -8,6 +8,7 @@ import { SessionBanner } from '../SessionBanner'
 import { addDays, DayKey, duration, fmtRange, fmtTime, minutesBetween, todayKey, windowOf } from '../../core/time'
 import { reasonTitle } from '../../core/kinds'
 import type { Fact } from '../../data/model'
+import { mixLabel, unionMinutes } from '../../core/alloc'
 
 export function FactTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void }) {
   const { dayKey } = props
@@ -26,8 +27,9 @@ export function FactTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
       cursor = Math.max(cursor, f.end)
     }
   }
-  const total = own.reduce((a, f) => a + minutesBetween(f.start, f.end), 0)
-  const unplanned = own.filter((f) => !f.blockId).reduce((a, f) => a + minutesBetween(f.start, f.end), 0)
+  // Пересекающиеся записи считаются один раз: два дела в одно и то же время — это час, а не два.
+  const total = unionMinutes(own)
+  const unplanned = unionMinutes(own.filter((f) => !f.blockId))
   const marks = st.energy.filter((m) => m.day === dayKey).sort((a, b) => a.at - b.at)
   const addNext = () => {
     const lastEnd = Math.max(win.start, ...own.map((f) => f.end), ...carried.map((f) => f.end))
@@ -42,7 +44,7 @@ export function FactTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
     return (
       <div class={`fact-row ${faded ? 'faded' : 'tappable'}`} onClick={faded ? undefined : () => openSheet(() => <FactEditor dayKey={dayKey} fact={f} />)}>
         <CategoryBadge color={c?.color} symbol={c?.symbol} />
-        <div class="stack grow"><span>{f.title}</span><span class="muted small">{block ? `по плану: ${block.title}` : `вне плана · ${reasonTitle(f.reason)}`}</span></div>
+        <div class="stack grow"><span>{f.title}</span><span class="muted small">{block ? `по плану: ${block.title}${f.complete ? ' · сделано полностью' : ''}` : `вне плана · ${reasonTitle(f.reason)}`}{f.mix && S.category(f.mix.categoryId) ? ` · ${mixLabel(c?.name ?? 'Без категории', S.category(f.mix.categoryId)!.name, f.mix.share)}` : ''}</span></div>
         <div class="stack right"><span class="mono small">{fmtRange(f.start, f.end)}</span><span class="muted small">{duration(minutesBetween(f.start, f.end))}</span></div>
       </div>
     )

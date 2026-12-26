@@ -9,6 +9,7 @@ import { CalendarTab } from './CalendarTab'
 import { AnalyticsTab } from './analytics/AnalyticsTab'
 import { SettingsTab, themes } from './settings/SettingsTab'
 import { Onboarding } from './Onboarding'
+import { ThoughtsButton } from './thoughts/Thoughts'
 import { todayKey } from '../core/time'
 import { setInAppHandler } from '../data/notifications'
 
@@ -60,6 +61,7 @@ export function App() {
         {tab === 'analytics' && <AnalyticsTab dayKey={dayKey} setDayKey={setDayKey} />}
         {tab === 'settings' && <SettingsTab />}
       </main>
+      <ThoughtsButton />
       <nav class="tabbar">
         {tabs.map((t) => <button class={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}><span>{t.icon}</span>{t.title}</button>)}
       </nav>
