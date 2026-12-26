@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import * as S from '../../data/store'
+import { HobbyPage } from '../hobby/HobbyPage'
 import type { Category, ScheduleRule, Template, Theme } from '../../data/model'
 import { uid } from '../../data/model'
 import { Group, Row, TextRow, Select, Toggle, TimeRow, DateRow, Stepper, CategorySelect, CategoryBadge, Empty } from '../kit'
@@ -17,10 +18,10 @@ import { listAutoBackups, makeAutoBackup, saveBackupFile, type AutoBackup } from
 import { buildIcs, permission, requestPermission, notificationsSupported } from '../../data/notifications'
 import { useEdgeBack } from '../swipe'
 
-type Page = 'categories' | 'schedule' | 'templates' | 'reminders' | 'notifications' | 'target' | 'games' | 'advisor' | 'theme' | 'prompt' | 'backup' | 'install'
+type Page = 'categories' | 'schedule' | 'templates' | 'reminders' | 'notifications' | 'target' | 'games' | 'advisor' | 'theme' | 'prompt' | 'backup' | 'install' | 'hobby'
 const titles: Record<Page, string> = {
   categories: 'Категории', schedule: 'Расписание', templates: 'Шаблоны дня', reminders: 'Напоминания', notifications: 'Уведомления',
-  target: 'Цель баланса', games: 'Игры', advisor: 'Советчик', theme: 'Оформление', prompt: 'Запрос для нейросети', backup: 'Резервные копии', install: 'Установка на iPhone',
+  target: 'Цель баланса', games: 'Игры', advisor: 'Советчик', theme: 'Оформление', prompt: 'Запрос для нейросети', backup: 'Резервные копии', install: 'Установка на iPhone', hobby: 'Подбор хобби',
 }
 
 export function SettingsTab() {
@@ -44,6 +45,7 @@ export function SettingsTab() {
         <Group title="Подсказки и вид">{item('advisor', '💡')}{item('theme', '🎨')}</Group>
         <Group title="Напоминания и игры">{item('notifications', '🔕')}{item('target', '🥧')}{item('games', '🎮')}</Group>
         <Group title="Аналитика">{item('prompt', '💬')}</Group>
+        <Group title="Для себя" footer="Анкета, подбор вариантов и пробы с оценками — чтобы найти занятие, которое действительно твоё.">{item('hobby', '🧭')}</Group>
         <Group title="Данные">{item('backup', '💾')}{item('install', '📱')}</Group>
         <p class="muted small pad">DayTrack, веб-версия. Данные хранятся только в этом браузере на этом устройстве.</p>
       </div>
@@ -432,5 +434,5 @@ function Install() {
 
 const pages: Record<Page, () => JSX.Element> = {
   categories: Categories, schedule: Schedule, templates: Templates, reminders: Reminders, notifications: Notifications,
-  target: Target, games: Games, advisor: Advisor, theme: ThemePage, prompt: Prompt, backup: Backup, install: Install,
+  target: Target, games: Games, advisor: Advisor, theme: ThemePage, prompt: Prompt, backup: Backup, install: Install, hobby: HobbyPage,
 }

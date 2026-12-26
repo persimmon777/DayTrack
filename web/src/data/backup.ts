@@ -66,6 +66,9 @@ export function importSnapshot(j: any, current: State): State {
   s.energy = (j.energyMarks ?? []).map((m: any) => ({ id: m.uuid, at: ms(m.at)!, day: m.dayKey, energy: m.energy, mood: m.mood }))
   for (const r of j.reflections ?? []) s.reflections[r.dayKey] = { day: r.dayKey, wentWell: r.wentWell ?? '', hindered: r.hindered ?? '', changeTomorrow: r.changeTomorrow ?? '', rating: r.rating ?? 0, updatedAt: ms(r.updatedAt) ?? Date.now() }
   s.projects = (j.projects ?? []).map((p: any) => ({ id: p.uuid, title: p.title, why: p.why ?? '', categoryId: p.categoryUUID ?? null, minimum: p.minimumMinutes ?? 5, ifThen: p.ifThen ?? '', steps: (JSON.parse(p.stepsJSON || '[]') as any[]).map((x) => ({ id: x.id, title: x.title, minutes: x.minutes, done: !!x.isDone })), createdAt: ms(p.createdAt) ?? Date.now(), lastWorkedAt: ms(p.lastWorkedAt), archived: !!p.isArchived, nudgeOn: p.nudgeOn !== false, nudgeMinute: p.nudgeMinute ?? 1140, order: p.sortOrder ?? 0 }))
+  // Поля, которые веб-версия раньше писала отдельно.
+  if (Array.isArray(j.webProgramRuns)) s.programRuns = j.webProgramRuns
+  if (j.webHobby && typeof j.webHobby === 'object') s.hobby = j.webHobby
   return s
 }
 

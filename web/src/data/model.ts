@@ -2,6 +2,8 @@ import type { CategoryKind, Reason } from '../core/kinds'
 import type { RepeatRule, WeekParity } from '../core/periods'
 import type { AdviceRule } from '../core/advisor'
 import type { DayKey } from '../core/time'
+import type { MediaRef } from './media'
+import type { HobbyAnswers, HobbyTrial } from '../core/hobbyMatch'
 
 export type ID = string
 
@@ -42,6 +44,35 @@ export interface Project {
   createdAt: number; lastWorkedAt: number | null; archived: boolean; nudgeOn: boolean; nudgeMinute: number; order: number
 }
 
+export type ProgramRunStatus = 'active' | 'paused' | 'done' | 'dropped'
+export interface ProgramLogEntry { lessonId: string; day: DayKey; at: number; note: string; /** Сделана мини-версия на тяжёлый день. */ mini?: boolean }
+export interface ProgramMeasure { phase: 'start' | 'mid' | 'end' | 'follow'; at: number; answers: number[] }
+export interface WeekReview { good: string; hard: string; next: string; at: number }
+export interface ProgramRepeat { lessonId: string; day: DayKey; at: number; note: string; skipped?: boolean }
+/** Запущенная программа развития. Содержание программ — в data/programs.ts. */
+export interface ProgramRun {
+  id: ID; programId: string; startedAt: number; startDay: DayKey; status: ProgramRunStatus
+  weekdays: number[]; log: ProgramLogEntry[]; finishedAt: number | null
+  notes?: Record<string, string>
+  media?: Record<string, MediaRef[]>
+  measures?: ProgramMeasure[]
+  weekReviews?: Record<number, WeekReview>
+  repeats?: ProgramRepeat[]
+  boosters?: number[]
+}
+
+export interface HobbyState {
+  answers: HobbyAnswers
+  /** Какие занятия выбраны для проб (id из каталога или своё). */
+  chosen: string[]
+  /** Свои варианты, которых нет в каталоге. */
+  custom: { id: ID; title: string }[]
+  trials: HobbyTrial[]
+  /** Анкета заполнена и кандидаты подобраны. */
+  matchedAt: number | null
+  createdAt: number
+}
+
 export type SessionMode = 'rest' | 'focus' | 'game'
 export interface Session { mode: SessionMode; startedAt: number; endsAt: number; label: string; projectId: ID | null }
 
@@ -61,6 +92,8 @@ export interface Settings {
   theme: Theme
   prompt: string | null
   adviceCollapsed: boolean
+  /** Свёрнутые карточки (по id карточки). */
+  collapsedCards?: Record<string, boolean>
 }
 
 export interface State {
@@ -74,6 +107,11 @@ export interface State {
   energy: EnergyMark[]
   reflections: Record<string, Reflection>
   projects: Project[]
+  programRuns: ProgramRun[]
+  /** Вложения к вечернему разбору по дням (поле сохраняется для совместимости). */
+  reflectionMedia: Record<string, MediaRef[]>
+  /** Подбор хобби: анкета, выбранные для проб занятия и оценки попыток. */
+  hobby?: HobbyState
   settings: Settings
   session: Session | null
   onboardingDone: boolean

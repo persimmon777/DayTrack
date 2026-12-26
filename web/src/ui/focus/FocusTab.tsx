@@ -8,6 +8,7 @@ import { FocusStart, EscapeHelp } from '../sheets/more'
 import { SessionBanner } from '../SessionBanner'
 import { DayKey, duration, fmtDayShort, fmtMonth, todayKey } from '../../core/time'
 import { periodRange, shiftPeriod } from '../../core/periods'
+import { ProgramsCard } from '../programs/Programs'
 
 export function FocusTab() {
   const [anchor, setAnchor] = useState(todayKey())
@@ -55,6 +56,7 @@ export function FocusTab() {
       </header>
       <div class="content">
         <SessionBanner />
+        {isCurrent && <ProgramsCard />}
         <Card>
           <b>Большие дела</b>
           <p class="muted small">Курс, проект или объёмное задание, которое легко забросить. Дело разбивается на шаги по 5–25 минут, а минимум в несколько минут в день не даёт цепочке оборваться.</p>

@@ -8,6 +8,7 @@ import { fmtRange } from '../../core/time'
 import { BlockEditor, BlockDetail } from '../sheets/editors'
 import { ReminderEditor } from '../sheets/more'
 import { SessionBanner } from '../SessionBanner'
+import { PracticeCard } from '../programs/Programs'
 import { BackupCard, PlanStatusCard, FocusStrip, StreakLine, AdviceCard, ProjectNudge, RemindersCard, TasksCard, ChangesCard } from './PlanCards'
 import { PlanCalendar } from './PlanCalendar'
 import { useNow } from '../hooks'
@@ -54,6 +55,7 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
       <div class="content">
         <SessionBanner />
         {isToday && <BackupCard />}
+        {isToday && <PracticeCard dayKey={dayKey} />}
         {isToday && <StreakLine />}
         <FocusStrip dayKey={dayKey} />
         {isToday && <ProjectNudge />}

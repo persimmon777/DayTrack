@@ -1,4 +1,10 @@
 import { emptyState, defaultCategories } from './defaults'
+import type { HobbyState, ProgramRun, ProgramMeasure, WeekReview } from './model'
+import { likingStats } from '../core/liking'
+import { emptyAnswers, type AppSignal, type HobbyAnswers, type HobbyTrial } from '../core/hobbyMatch'
+import { dayStatus, defaultWeekdays, doneCount } from '../core/programs'
+import { programById } from './programs'
+import { compressImage, deleteBlob, putBlob, type MediaKind, type MediaRef } from './media'
 import type { Block, Category, Day, Fact, Focus, ID, Project, Session, SessionMode, State, Task, TemplateItem } from './model'
 import { uid } from './model'
 import { addDays, DayKey, endAfter, fmtRange, keyOf, minutesBetween, minuteOfDay, resolve, todayKey, windowOf } from '../core/time'
@@ -34,6 +40,8 @@ function migrate(s: State): State {
   merged.settings.games = { ...base.settings.games, ...s.settings?.games }
   merged.settings.target = { ...base.settings.target, ...s.settings?.target }
   if (!merged.categories?.length) merged.categories = defaultCategories()
+  if (!Array.isArray(merged.programRuns)) merged.programRuns = []
+  if (!merged.reflectionMedia || typeof merged.reflectionMedia !== 'object') merged.reflectionMedia = {}
   return merged
 }
 
@@ -490,3 +498,179 @@ export const isReflectionEmpty = (key: DayKey) => {
   return !r || !(r.wentWell || r.hindered || r.changeTomorrow || r.rating)
 }
 
+// MARK: Программы развития
+
+export const activeRuns = () => state.programRuns.filter((r) => r.status === 'active' || r.status === 'paused')
+export const runOf = (programId: string) => state.programRuns.find((r) => r.programId === programId && (r.status === 'active' || r.status === 'paused'))
+
+export function startProgram(programId: string, weekdays: number[] = defaultWeekdays): ProgramRun {
+  const existing = runOf(programId)
+  if (existing) return existing
+  const r: ProgramRun = { id: uid(), programId, startedAt: Date.now(), startDay: todayKey(), status: 'active', weekdays: weekdays.length ? weekdays : defaultWeekdays, log: [], finishedAt: null }
+  state.programRuns.push(r)
+  commit()
+  return r
+}
+
+/** Следующее непройденное занятие программы. */
+export function nextLesson(r: ProgramRun) {
+  const p = programById(r.programId)
+  const done = new Set(r.log.map((l) => l.lessonId))
+  return p?.lessons.find((l) => !done.has(l.id))
+}
+
+/** Заметка к занятию: из отдельного поля, а для старых записей — из отметки «сделано». */
+export const lessonNote = (r: ProgramRun, lessonId: string) => r.notes?.[lessonId] ?? r.log.find((l) => l.lessonId === lessonId)?.note ?? ''
+
+export function setLessonNote(r: ProgramRun, lessonId: string, text: string) {
+  r.notes = { ...(r.notes ?? {}), [lessonId]: text }
+  const entry = r.log.find((l) => l.lessonId === lessonId)
+  if (entry) entry.note = text.trim()
+  commit()
+}
+
+export function completeLesson(r: ProgramRun, lessonId: string, note: string = lessonNote(r, lessonId), key: DayKey = todayKey(), mini = false) {
+  const prev = r.log.find((l) => l.lessonId === lessonId)
+  if (prev) { prev.note = note; if (!mini) delete prev.mini }
+  else r.log.push({ lessonId, day: key, at: Date.now(), note: note.trim(), ...(mini ? { mini: true } : {}) })
+  const p = programById(r.programId)
+  if (p && doneCount(r) >= p.lessons.length) { r.status = 'done'; r.finishedAt = Date.now() }
+  commit()
+}
+
+export function undoLesson(r: ProgramRun, lessonId: string) {
+  const note = lessonNote(r, lessonId)
+  if (note) r.notes = { ...(r.notes ?? {}), [lessonId]: note }
+  r.log = r.log.filter((l) => l.lessonId !== lessonId)
+  if (r.status === 'done') { r.status = 'active'; r.finishedAt = null }
+  commit()
+}
+
+export function setRunStatus(r: ProgramRun, status: ProgramRun['status']) {
+  r.status = status
+  r.finishedAt = status === 'done' || status === 'dropped' ? Date.now() : null
+  commit()
+}
+
+export function setRunWeekdays(r: ProgramRun, weekdays: number[]) { if (weekdays.length) { r.weekdays = weekdays; commit() } }
+
+/** Программы с занятием на этот день (и уже сделанные сегодня) — для карточки в плане. */
+export function practiceFor(key: DayKey) {
+  return state.programRuns.map((r) => {
+    const p = programById(r.programId)
+    return p ? { run: r, program: p, status: dayStatus(r, key, p.lessons.length) } : null
+  }).filter((x): x is NonNullable<typeof x> => !!x && (x.status === 'due' || x.status === 'doneToday'))
+}
+
+// MARK: Вложения: фото, видео, аудио
+
+export type MediaTarget = { kind: 'lesson'; runId: ID; lessonId: string } | { kind: 'reflection'; day: DayKey }
+
+export function mediaOf(t: MediaTarget): MediaRef[] {
+  if (t.kind === 'reflection') return state.reflectionMedia[t.day] ?? []
+  return state.programRuns.find((r) => r.id === t.runId)?.media?.[t.lessonId] ?? []
+}
+
+function setMedia(t: MediaTarget, list: MediaRef[]) {
+  if (t.kind === 'reflection') { if (list.length) state.reflectionMedia[t.day] = list; else delete state.reflectionMedia[t.day]; return }
+  const r = state.programRuns.find((x) => x.id === t.runId)
+  if (r) r.media = { ...(r.media ?? {}), [t.lessonId]: list }
+}
+
+export async function attachMedia(t: MediaTarget, blob: Blob, kind: MediaKind, seconds?: number): Promise<MediaRef> {
+  const data = kind === 'photo' ? await compressImage(blob) : blob
+  const ref: MediaRef = { id: uid(), kind, mime: data.type || blob.type || '', size: data.size, createdAt: Date.now(), ...(seconds ? { seconds } : {}) }
+  await putBlob(ref.id, data)
+  setMedia(t, [...mediaOf(t), ref])
+  commit()
+  persist()
+  return ref
+}
+
+export async function detachMedia(t: MediaTarget, id: string) {
+  setMedia(t, mediaOf(t).filter((m) => m.id !== id))
+  commit()
+  await deleteBlob(id).catch(() => {})
+}
+
+export function saveMeasure(r: ProgramRun, phase: ProgramMeasure['phase'], answers: number[]) {
+  r.measures = [...(r.measures ?? []).filter((m) => m.phase !== phase), { phase, at: Date.now(), answers }]
+  commit()
+}
+
+export function saveWeekReview(r: ProgramRun, week: number, review: Omit<WeekReview, 'at'>) {
+  r.weekReviews = { ...(r.weekReviews ?? {}), [week]: { ...review, at: Date.now() } }
+  commit()
+}
+
+export function saveRepeat(r: ProgramRun, lessonId: string, note: string, skipped = false) {
+  r.repeats = [...(r.repeats ?? []), { lessonId, day: todayKey(), at: Date.now(), note: note.trim(), ...(skipped ? { skipped: true } : {}) }]
+  commit()
+}
+
+export function doneBooster(r: ProgramRun, days: number) {
+  r.boosters = [...new Set([...(r.boosters ?? []), days])]
+  commit()
+}
+
+/** Все запущенные программы, включая завершённые (для замеров и закрепления после конца). */
+export const allRunsWithProgram = () => state.programRuns.map((run) => ({ run, program: programById(run.programId) })).filter((x): x is { run: ProgramRun; program: NonNullable<ReturnType<typeof programById>> } => !!x.program)
+
+// MARK: Подбор хобби
+
+export function hobbyState(): HobbyState {
+  if (!state.hobby) state.hobby = { answers: emptyAnswers(), chosen: [], custom: [], trials: [], matchedAt: null, createdAt: Date.now() }
+  return state.hobby
+}
+
+export function saveHobbyAnswers(patch: Partial<HobbyAnswers>) {
+  const h = hobbyState()
+  h.answers = { ...h.answers, ...patch }
+  commit()
+}
+
+export function markHobbyMatched() { hobbyState().matchedAt = Date.now(); commit() }
+
+export function toggleHobbyChoice(id: string) {
+  const h = hobbyState()
+  h.chosen = h.chosen.includes(id) ? h.chosen.filter((x) => x !== id) : [...h.chosen, id]
+  commit()
+}
+
+export function addCustomHobby(title: string): string {
+  const h = hobbyState()
+  const id = `custom-${uid()}`
+  h.custom.push({ id, title: title.trim() })
+  h.chosen.push(id)
+  commit()
+  return id
+}
+
+export function addHobbyTrial(t: Omit<HobbyTrial, 'id' | 'at'>) {
+  hobbyState().trials.push({ ...t, id: uid(), at: Date.now() })
+  commit()
+}
+
+export function deleteHobbyTrial(id: string) { const h = hobbyState(); h.trials = h.trials.filter((t) => t.id !== id); commit() }
+
+/** Начать заново: анкета остаётся, выбор и пробы очищаются. */
+export function resetHobby(keepAnswers: boolean) {
+  const h = hobbyState()
+  state.hobby = { answers: keepAnswers ? h.answers : emptyAnswers(), chosen: [], custom: [], trials: [], matchedAt: null, createdAt: Date.now() }
+  commit()
+}
+
+/** Средние оценки «нравилось» за 60 дней по типам занятий — подсказка, что уже откликается. */
+export function hobbyAppSignal(): AppSignal & { categories: { name: string; average: number; minutes: number }[] } {
+  const from = addDays(todayKey(), -60)
+  const facts = Object.values(state.days).filter((d) => d.key >= from).flatMap((d) => d.facts)
+  const pick = (kind: string) => {
+    const st = likingStats(facts.filter((f) => kindOf(f.categoryId) === kind))
+    return st.rated >= 60 && st.average !== null ? st.average : undefined
+  }
+  const categories = state.categories.map((c) => {
+    const st = likingStats(facts.filter((f) => f.categoryId === c.id))
+    return { name: c.name, average: st.average ?? -1, minutes: st.rated }
+  }).filter((c) => c.minutes >= 30).sort((a, b) => b.average - a.average)
+  return { body: pick('sport'), learn: pick('study'), rest: pick('rest'), categories }
+}
