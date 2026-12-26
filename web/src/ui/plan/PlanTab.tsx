@@ -77,7 +77,12 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
         <RemindersCard dayKey={dayKey} showUpcoming={isToday} />
         <TasksCard dayKey={dayKey} day={d} />
         <Timeline window={win} titles={['План']} hourHeight={30} now={isToday ? now : null}
-          columns={[{ items, onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />), onTapSpace: (t) => openSheet(() => <BlockEditor dayKey={dayKey} start={t} />) }]} />
+          columns={[{
+            items,
+            onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />),
+            onTapSpace: (t) => openSheet(() => <BlockEditor dayKey={dayKey} start={t} />),
+            onMoveItems: (moves) => S.moveBlocks(d, moves),
+          }]} />
         <ChangesCard day={d} />
       </div>
       <Fab items={[

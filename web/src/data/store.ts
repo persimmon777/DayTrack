@@ -180,6 +180,23 @@ export function updateBlock(d: Day, b: Block, input: BlockInput) {
   commit()
 }
 
+/** Сдвиг блоков плана перетаскиванием по шкале: обновляет время и пишет правки, если день зафиксирован. */
+export function moveBlocks(d: Day | undefined, moves: { id: ID; start: number; end: number }[]) {
+  if (!d) return
+  let changed = false
+  for (const m of moves) {
+    const b = blockOf(d, m.id)
+    if (!b || b.removedAt !== null || (b.start === m.start && b.end === m.end)) continue
+    if (d.lockedAt !== null) log(d, 'edited', `«${b.title}»: ${fmtRange(b.start, b.end)} → ${fmtRange(m.start, m.end)}`, b.id)
+    b.start = m.start
+    b.end = m.end
+    changed = true
+  }
+  if (!changed) return
+  if (d.lockedAt === null) d.planEditedAt = Date.now()
+  commit()
+}
+
 /** После фиксации блок исходного плана не стирается, а помечается удалённым. */
 export function deleteBlock(d: Day, b: Block) {
   if (d.lockedAt !== null) {
