@@ -4,10 +4,11 @@ import { DayHeader } from '../DayHeader'
 import { Timeline, TimelineItem, scrollToHour } from '../Timeline'
 import { Fab } from '../kit'
 import { openSheet, toast } from '../sheets'
+import { fmtRange } from '../../core/time'
 import { BlockEditor, BlockDetail } from '../sheets/editors'
 import { ReminderEditor } from '../sheets/more'
 import { SessionBanner } from '../SessionBanner'
-import { PlanStatusCard, FocusStrip, StreakLine, AdviceCard, ProjectNudge, RemindersCard, TasksCard, ChangesCard } from './PlanCards'
+import { BackupCard, PlanStatusCard, FocusStrip, StreakLine, AdviceCard, ProjectNudge, RemindersCard, TasksCard, ChangesCard } from './PlanCards'
 import { PlanCalendar } from './PlanCalendar'
 import { useNow } from '../hooks'
 import { addDays, DayKey, todayKey, windowOf } from '../../core/time'
@@ -52,6 +53,7 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
       <DayHeader dayKey={dayKey} onChange={props.setDayKey} onCalendar={() => setCalendar(true)} />
       <div class="content">
         <SessionBanner />
+        {isToday && <BackupCard />}
         {isToday && <StreakLine />}
         <FocusStrip dayKey={dayKey} />
         {isToday && <ProjectNudge />}
@@ -60,7 +62,31 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
         <RemindersCard dayKey={dayKey} showUpcoming={isToday} />
         <TasksCard dayKey={dayKey} day={d} />
         <Timeline window={win} titles={['План']} hourHeight={30} now={isToday ? now : null}
-          columns={[{ items, onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />), onTapSpace: (t) => openSheet(() => <BlockEditor dayKey={dayKey} start={t} />) }]} />
+          columns={[{
+            items,
+            onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />),
+            onTapSpace: (t) => openSheet(() => <BlockEditor dayKey={dayKey} start={t} />),
+            onMoveItems: (moves, draggedId) => {
+              const day = S.day(dayKey)
+              if (!day) return
+              const before = moves.map((m) => ({ id: m.id, start: S.blockOf(day, m.id)?.start ?? m.start }))
+              const changesBefore = day.changes.length
+              for (const m of moves) { const b = S.blockOf(day, m.id); if (b) S.moveBlock(day, b, m.start) }
+              const main = S.blockOf(day, draggedId)
+              const others = moves.length - 1
+              toast(`«${main?.title ?? 'Блок'}» → ${main ? fmtRange(main.start, main.end) : ''}${others > 0 ? `, сдвинуто ещё ${others}` : ''}`, {
+                label: 'Отменить',
+                run: () => {
+                  const d2 = S.day(dayKey)
+                  if (!d2) return
+                  for (const m of before) { const b = S.blockOf(d2, m.id); if (b) S.moveBlock(d2, b, m.start) }
+                  // Отменённый перенос — не правка: убираем его записи из журнала зафиксированного плана.
+                  d2.changes = d2.changes.slice(0, changesBefore)
+                  S.commit()
+                },
+              })
+            },
+          }]} />
         <ChangesCard day={d} />
       </div>
       <Fab items={[

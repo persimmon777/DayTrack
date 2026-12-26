@@ -32,3 +32,14 @@ describe('резервная копия', () => {
     expect(s.days[20261120].facts[0].end - s.days[20261120].facts[0].start).toBe(3600000)
   })
 })
+
+describe('полная копия веб-версии', () => {
+  it('восстанавливает и поля, которых нет в формате iOS', () => {
+    const s = emptyState() as ReturnType<typeof emptyState> & { programs?: unknown }
+    ;(s as unknown as Record<string, unknown>).programs = [{ id: 'p1', title: 'Уверенность' }]
+    s.days[20261226] = { key: 20261226, lockedAt: null, planEditedAt: null, scheduleApplied: false, blocks: [], tasks: [], facts: [], changes: [] }
+    const back = importSnapshot(JSON.parse(JSON.stringify(exportSnapshot(s))), emptyState()) as unknown as Record<string, unknown>
+    expect(back.programs).toEqual([{ id: 'p1', title: 'Уверенность' }])
+    expect((back.days as Record<string, unknown>)['20261226']).toBeTruthy()
+  })
+})

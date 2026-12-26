@@ -80,16 +80,25 @@ export function Sheet(props: { title: string; onClose?: () => void; onSave?: () 
 // MARK: Всплывающие сообщения
 
 let toastText: string | null = null
+let toastAction: { label: string; run: () => void } | null = null
 let toastTimer: number | undefined
 const toastListeners = new Set<() => void>()
-export function toast(text: string) {
+export function toast(text: string, action?: { label: string; run: () => void }) {
   toastText = text
+  toastAction = action ?? null
   toastListeners.forEach((l) => l())
   clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => { toastText = null; toastListeners.forEach((l) => l()) }, 4500)
+  toastTimer = window.setTimeout(() => { toastText = null; toastAction = null; toastListeners.forEach((l) => l()) }, action ? 6000 : 4500)
 }
 export function ToastHost() {
   const [, set] = useState(0)
   useEffect(() => { const l = () => set((x) => x + 1); toastListeners.add(l); return () => { toastListeners.delete(l) } }, [])
-  return toastText ? <div class="toast" onClick={() => { toastText = null; set((x) => x + 1) }}>{toastText}</div> : null
+  if (!toastText) return null
+  const hide = () => { toastText = null; toastAction = null; set((x) => x + 1) }
+  return (
+    <div class="toast" onClick={hide}>
+      <span>{toastText}</span>
+      {toastAction && <button class="toast-action" onClick={(e) => { e.stopPropagation(); const a = toastAction; hide(); a?.run() }}>{toastAction.label}</button>}
+    </div>
+  )
 }

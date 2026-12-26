@@ -157,3 +157,54 @@ describe('советчик', () => {
     expect(rules.weekBalance(input([], { weekStudyMinutes: 1400, weekDaysElapsed: 4 }), s)).toBeNull()
   })
 })
+
+import { movedStart } from './planMove'
+describe('перетаскивание блока', () => {
+  const win = { start: new Date(2026, 11, 26).getTime(), end: new Date(2026, 11, 27).getTime() }
+  const at = (h: number, m = 0) => new Date(2026, 11, 26, h, m).getTime()
+  it('сдвиг на полчаса при 60 px в час и шаг 5 минут', () => {
+    expect(movedStart(at(10), 3600000, 30, 60, win)).toBe(at(10, 30))
+    expect(movedStart(at(10), 3600000, 4, 60, win)).toBe(at(10, 5))
+    expect(movedStart(at(10), 3600000, 2, 60, win)).toBe(at(10))
+    expect(movedStart(at(10, 3), 3600000, 0, 60, win)).toBe(at(10, 5))
+  })
+  it('не выходит за пределы дня и сохраняет длительность', () => {
+    expect(movedStart(at(1), 3600000, -500, 60, win)).toBe(at(0))
+    expect(movedStart(at(22), 2 * 3600000, 500, 60, win)).toBe(at(22))
+  })
+})
+
+import { arrangeDrag } from './planMove'
+describe('перетаскивание с перестановкой блоков', () => {
+  const win = { start: new Date(2026, 11, 26).getTime(), end: new Date(2026, 11, 27).getTime() }
+  const at = (h: number, m = 0) => new Date(2026, 11, 26, h, m).getTime()
+  const b = (id: string, s: number, e: number) => ({ id, start: s, end: e })
+  const order = (spans: { id: string; start: number; end: number }[]) => [...spans].sort((x, y) => x.start - y.start).map((x) => `${x.id} ${new Date(x.start).getHours()}:${String(new Date(x.start).getMinutes()).padStart(2, '0')}`)
+  const plan = [b('А', at(9), at(10)), b('Б', at(10), at(11)), b('С', at(11), at(12)), b('Д', at(12), at(13))]
+
+  it('пример: Д на место Б — получается А Д Б С', () => {
+    const r = arrangeDrag(plan, 'Д', at(10, 3), win)
+    expect(order(r)).toEqual(['А 9:00', 'Д 10:00', 'Б 11:00', 'С 12:00'])
+  })
+  it('пример дальше: сдвиг С, затем Б чуть позже — ничего не наезжает', () => {
+    const step1 = arrangeDrag(plan, 'Д', at(10, 3), win)
+    const step2 = arrangeDrag(step1, 'С', at(12, 15), win)
+    expect(order(step2)).toEqual(['А 9:00', 'Д 10:00', 'Б 11:00', 'С 12:15'])
+    const step3 = arrangeDrag(step2, 'Б', at(11, 15), win)
+    expect(order(step3)).toEqual(['А 9:00', 'Д 10:00', 'Б 11:15', 'С 12:15'])
+  })
+  it('сдвиг вниз вплотную толкает следующие блоки', () => {
+    expect(order(arrangeDrag(plan, 'Б', at(10, 20), win))).toEqual(['А 9:00', 'Б 10:20', 'С 11:20', 'Д 12:20'])
+  })
+  it('вверх не дальше конца предыдущего, пока не перешли его середину', () => {
+    expect(order(arrangeDrag(plan, 'С', at(10, 40), win))).toEqual(['А 9:00', 'Б 10:00', 'С 11:00', 'Д 12:00'])
+  })
+  it('вниз за середину следующего — меняются местами', () => {
+    expect(order(arrangeDrag(plan, 'А', at(9, 40), win))).toEqual(['Б 9:00', 'А 10:00', 'С 11:00', 'Д 12:00'])
+  })
+  it('свободное время: блок встаёт туда, куда положили', () => {
+    const gaps = [b('А', at(9), at(10)), b('Б', at(13), at(14))]
+    expect(order(arrangeDrag(gaps, 'Б', at(11, 30), win))).toEqual(['А 9:00', 'Б 11:30'])
+    expect(order(arrangeDrag(gaps, 'Б', at(8, 30), win))).toEqual(['Б 8:30', 'А 9:30'])
+  })
+})

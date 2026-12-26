@@ -2,6 +2,7 @@ import { render } from 'preact'
 import { App } from './ui/App'
 import { startScheduler } from './data/notifications'
 import { persist } from './data/store'
+import { startAutoBackup } from './data/autobackup'
 import './styles.css'
 
 render(<App />, document.getElementById('app')!)
@@ -28,6 +29,7 @@ window.addEventListener('pagehide', persist)
 navigator.storage?.persist?.().catch(() => {})
 
 startScheduler()
+startAutoBackup()
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('./sw.js').catch(() => {})

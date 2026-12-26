@@ -5,7 +5,8 @@ import { Card } from '../kit'
 import { DayKey, duration, fmtTime, pluralDays, addDays, todayKey, fmtDay } from '../../core/time'
 import { occurrences } from '../../core/periods'
 import { ruleTitle } from '../../core/advisor'
-import { openSheet } from '../sheets'
+import { openSheet, toast } from '../sheets'
+import { fileBackupDue, saveBackupFile, snoozeFileBackup } from '../../data/autobackup'
 import { ReminderEditor, FocusStart } from '../sheets/more'
 import { TaskEditor } from '../sheets/editors'
 
@@ -139,6 +140,22 @@ export function TasksCard(props: { dayKey: DayKey; day?: Day }) {
         )
       })}
       <div class="task"><span class="check ghost">+</span><input class="inline-input" value={text} placeholder="Новая задача" onInput={(e) => setText((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} onBlur={add} /></div>
+    </Card>
+  )
+}
+
+/** Раз в неделю: напоминание сохранить копию в «Файлы». */
+export function BackupCard() {
+  if (!fileBackupDue()) return null
+  const st = S.getState()
+  return (
+    <Card class="nudge">
+      <b>💾 Пора сохранить копию</b>
+      <p class="small">{st.lastBackupAt ? 'Прошла неделя с прошлой копии.' : 'Копии в «Файлах» ещё нет.'} Данные живут только в этом браузере: копия в iCloud Drive спасёт их, если очистится Safari или сменится телефон.</p>
+      <div class="row-buttons">
+        <button class="primary small" onClick={async () => { if (await saveBackupFile()) toast('Копия сохранена. Следующее напоминание — через неделю.') }}>Сохранить копию</button>
+        <button class="link small muted push" onClick={() => snoozeFileBackup(1)}>Завтра</button>
+      </div>
     </Card>
   )
 }

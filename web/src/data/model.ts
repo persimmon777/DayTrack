@@ -80,6 +80,10 @@ export interface State {
   dismissedAdvice: Record<string, string[]>
   firedNotifications: string[]
   lastBackupAt: number | null
+  /** Когда приложение само сделало копию внутри себя (раз в неделю). */
+  lastAutoBackupAt: number | null
+  /** До какого момента не напоминать сохранить копию в «Файлы». */
+  backupSnoozedUntil: number | null
 }
 
 export const uid = (): ID =>

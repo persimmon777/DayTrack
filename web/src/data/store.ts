@@ -173,6 +173,11 @@ export function deleteBlock(d: Day, b: Block) {
   commit()
 }
 
+/** Перенос блока на новое время с той же длительностью (перетаскиванием по шкале). */
+export function moveBlock(d: Day, b: Block, start: number) {
+  updateBlock(d, b, { title: b.title, categoryId: b.categoryId, start, end: start + (b.end - b.start), note: b.note })
+}
+
 export function markMissed(b: Block, reason: Reason | null) { b.missReason = reason; commit() }
 
 export function setFrog(d: Day, b: Block, value: boolean) {

@@ -35,11 +35,16 @@ export function exportSnapshot(s: State): any {
     reflections: Object.values(s.reflections).map((r) => ({ dayKey: r.day, wentWell: r.wentWell, hindered: r.hindered, changeTomorrow: r.changeTomorrow, rating: r.rating, updatedAt: iso(r.updatedAt) })),
     projects: s.projects.map((p) => ({ uuid: p.id, title: p.title, why: p.why, categoryUUID: p.categoryId ?? undefined, minimumMinutes: p.minimum, ifThen: p.ifThen, stepsJSON: JSON.stringify(p.steps.map((x) => ({ id: x.id, title: x.title, minutes: x.minutes, isDone: x.done }))), createdAt: iso(p.createdAt), lastWorkedAt: iso(p.lastWorkedAt), isArchived: p.archived, nudgeOn: p.nudgeOn, nudgeMinute: p.nudgeMinute, sortOrder: p.order })),
     webSettings: s.settings,
+    // Полное состояние веб-версии: при восстановлении сюда ничего не теряется, даже поля, которых нет в формате iOS.
+    webRaw: s,
   }
 }
 
 export function importSnapshot(j: any, current: State): State {
   if (!j || !Array.isArray(j.categories) || !Array.isArray(j.days)) throw new Error('Это не копия DayTrack')
+  if (j.webRaw && typeof j.webRaw === 'object' && j.webRaw.version === 1 && j.webRaw.days) {
+    return { ...(j.webRaw as State), onboardingDone: true, session: null }
+  }
   const s = emptyState()
   s.settings = j.webSettings ?? current.settings
   if (j.firstWeekKey) s.settings.firstWeekKey = j.firstWeekKey

@@ -1,5 +1,6 @@
-// Офлайн-режим: приложение открывается без интернета уже после первого запуска.
-const CACHE = 'daytrack-v2'
+// Офлайн-режим и быстрый запуск: приложение открывается сразу из сохранённой копии,
+// а новая версия скачивается в фоне и показывается при следующем запуске.
+const CACHE = 'daytrack-v3'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png']
 
 // При установке сохраняются страница и все файлы, на которые она ссылается (код и стили).
@@ -32,15 +33,28 @@ self.addEventListener('fetch', (event) => {
     })))
     return
   }
-  // Страница и прочее: сначала сеть (чтобы получать обновления), без сети — сохранённая копия.
+  // Страница и прочее: сразу из сохранённого (запуск не ждёт сеть), а в фоне — свежая версия с сервера.
+  // Если сохранённого ещё нет, ждём сеть.
+  const refresh = fetch(request, { cache: 'no-cache' }).then(async (response) => {
+    if (response.ok) {
+      const cache = await caches.open(CACHE)
+      await cache.put(request, response.clone())
+      // Файлы новой версии скачиваются заранее, чтобы следующий запуск тоже был мгновенным и работал без сети.
+      if (request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {
+        const html = await response.clone().text()
+        const assets = [...html.matchAll(/(?:src|href)="(\.?\/?assets\/[^"]+)"/g)].map((m) => new URL(m[1], request.url).href)
+        await Promise.all(assets.map((a) => cache.match(a, { ignoreVary: true }).then((hit) => hit || cache.add(a).catch(() => {}))))
+      }
+    }
+    return response
+  })
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        const copy = response.clone()
-        caches.open(CACHE).then((c) => c.put(request, copy))
-        return response
+    caches.match(request, { ignoreVary: true, ignoreSearch: request.mode === 'navigate' })
+      .then((hit) => hit || (request.mode === 'navigate' ? caches.match('./index.html', { ignoreVary: true }) : undefined))
+      .then((hit) => {
+        if (hit) { event.waitUntil(refresh.catch(() => {})); return hit }
+        return refresh.catch(() => caches.match('./index.html', { ignoreVary: true }))
       })
-      .catch(() => caches.match(request, { ignoreVary: true }).then((r) => r || caches.match('./index.html', { ignoreVary: true })))
   )
 })
 

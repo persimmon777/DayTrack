@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import type { JSX } from 'preact'
 import * as S from '../../data/store'
 import type { Category, ScheduleRule, Template, Theme } from '../../data/model'
@@ -10,9 +10,10 @@ import { categoryKinds, kindTitle, CategoryKind } from '../../core/kinds'
 import { parities, WeekParity, occurrences, weekNumber } from '../../core/periods'
 import { adviceRules } from '../../core/advisor'
 import { parseKeywords } from '../../core/keywords'
-import { duration, fmtDay, fmtMinute, todayKey, addDays } from '../../core/time'
+import { duration, fmtDay, fmtMinute, todayKey, addDays, keyOf } from '../../core/time'
 import { palette, symbols, defaultPrompt } from '../../data/defaults'
-import { exportSnapshot, importSnapshot, summaryOf, backupFileName } from '../../data/backup'
+import { importSnapshot, summaryOf, backupFileName } from '../../data/backup'
+import { listAutoBackups, makeAutoBackup, saveBackupFile, type AutoBackup } from '../../data/autobackup'
 import { buildIcs, permission, requestPermission, notificationsSupported } from '../../data/notifications'
 import { useEdgeBack } from '../swipe'
 
@@ -351,13 +352,24 @@ function Prompt() {
 
 // MARK: Копии
 
+const ago = (t: number | null) => {
+  if (!t) return 'ещё не было'
+  const days = Math.floor((Date.now() - t) / 86400000)
+  return days === 0 ? 'сегодня' : days === 1 ? 'вчера' : `${days} дн. назад`
+}
+const stamp = (t: number) => { const d = new Date(t); return `${fmtDay(keyOf(d))}, ${fmtMinute(d.getHours() * 60 + d.getMinutes())}` }
+
 function Backup() {
   const st = S.getState()
-  const days = st.lastBackupAt ? Math.floor((Date.now() - st.lastBackupAt) / 86400000) : null
-  const save = () => {
-    download(backupFileName(), JSON.stringify(exportSnapshot(st), null, 2), 'application/json')
-    st.lastBackupAt = Date.now(); S.commit()
-    toast('Копия сохранена. На iPhone выбери «Сохранить в Файлы», лучше в iCloud Drive.')
+  const [autos, setAutos] = useState<AutoBackup[] | null>(null)
+  useEffect(() => { listAutoBackups().then(setAutos).catch(() => setAutos([])) }, [st.lastAutoBackupAt])
+  const save = async () => {
+    if (await saveBackupFile()) toast('Копия сохранена. Если открылось окно «Поделиться», выбери «Сохранить в Файлы», лучше в iCloud Drive.')
+  }
+  const restoreAuto = (b: AutoBackup) => {
+    if (!confirm(`Вернуть данные к автокопии от ${stamp(b.at)}?\n${b.summary}.\nТекущие данные будут заменены.`)) return
+    S.replaceState(importSnapshot(JSON.parse(b.json), st))
+    toast('Данные восстановлены из автокопии')
   }
   const restore = (file: File) => {
     file.text().then((text) => {
@@ -371,10 +383,22 @@ function Backup() {
   }
   return (
     <>
-      <Group footer="Данные веб-версии живут только в этом браузере. Если очистить данные Safari или удалить значок с экрана «Домой», они пропадут. Сохраняй копию хотя бы раз в неделю.">
-        <Row label="Последняя копия">{days === null ? 'ещё не было' : days === 0 ? 'сегодня' : `${days} дн. назад`}</Row>
+      <Group title="Копия в «Файлы»" footer="Только такая копия переживёт очистку Safari, удаление значка или смену телефона. Раз в неделю на вкладке «План» появится напоминание: одно нажатие — и откроется окно, где нужно выбрать «Сохранить в Файлы». Сохранить файл совсем без нажатия Safari не разрешает ни одному сайту.">
+        <Row label="Последняя копия в файл">{ago(st.lastBackupAt)}</Row>
         <button class="link-row" onClick={save}>💾 Сохранить копию в файл</button>
         <label class="link-row">📂 Восстановить из копии<input type="file" accept="application/json,.json" hidden onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) restore(f) }} /></label>
+      </Group>
+      <Group title="Автокопии раз в неделю" footer="Приложение само делает копию раз в неделю при открытии и хранит последние шесть. Они помогут, если что-то случайно удалил или восстановил не ту копию. Но хранятся они там же, где данные, поэтому от очистки Safari не спасают — для этого нужна копия в «Файлы».">
+        <Row label="Последняя автокопия">{ago(st.lastAutoBackupAt)}</Row>
+        {autos === null && <p class="pad muted small">Загружаю…</p>}
+        {autos?.map((b) => (
+          <div class="row">
+            <span class="stack grow"><span>{stamp(b.at)}</span><span class="muted small">{b.summary}</span></span>
+            <button class="link small" onClick={() => saveBackupFile(b.json, backupFileName(new Date(b.at)))}>В файл</button>
+            <button class="link small" onClick={() => restoreAuto(b)}>Вернуть</button>
+          </div>
+        ))}
+        <button class="link-row" onClick={() => makeAutoBackup().then(() => toast('Автокопия сделана'))}>Сделать автокопию сейчас</button>
       </Group>
       <Group footer="Формат копии совпадает с приложением DayTrack для iPhone: копию оттуда можно загрузить сюда, а эту — обратно в приложение, когда установка снова заработает.">
         <span />

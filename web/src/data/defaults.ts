@@ -45,7 +45,7 @@ export function emptyState(): State {
   return {
     version: 1, categories: defaultCategories(), days: {}, reminders: [], scheduleRules: [], templates: [],
     focuses: [], energy: [], reflections: {}, projects: [], settings: defaultSettings(), session: null,
-    onboardingDone: false, dismissedAdvice: {}, firedNotifications: [], lastBackupAt: null,
+    onboardingDone: false, dismissedAdvice: {}, firedNotifications: [], lastBackupAt: null, lastAutoBackupAt: null, backupSnoozedUntil: null,
   }
 }
 
