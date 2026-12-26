@@ -2,15 +2,13 @@ import { useEffect, useState } from 'preact/hooks'
 import * as S from '../../data/store'
 import { DayHeader } from '../DayHeader'
 import { Timeline, TimelineItem, scrollToHour } from '../Timeline'
-import { Fab, isFolded, setFolded } from '../kit'
+import { Fab } from '../kit'
 import { openSheet, toast } from '../sheets'
 import { BlockEditor, BlockDetail } from '../sheets/editors'
 import { ReminderEditor } from '../sheets/more'
 import { SessionBanner } from '../SessionBanner'
 import { PlanStatusCard, FocusStrip, StreakLine, AdviceCard, ProjectNudge, RemindersCard, TasksCard, ChangesCard } from './PlanCards'
 import { PlanCalendar } from './PlanCalendar'
-import { HotThoughtsCard } from '../thoughts/Thoughts'
-import { PracticeCard } from '../programs/Programs'
 import { useNow } from '../hooks'
 import { addDays, DayKey, todayKey, windowOf } from '../../core/time'
 import type { Block } from '../../data/model'
@@ -19,19 +17,7 @@ export function planItem(b: Block, status?: string, ghost = false): TimelineItem
   const c = S.category(b.categoryId)
   const badge = ghost ? undefined : status === 'done' ? '✓' : status === 'partial' ? '◐' : status === 'missed' ? '✕' : undefined
   const color = status === 'done' ? '#2ecc71' : status === 'partial' ? '#f39c12' : '#e74c3c'
-  return { id: b.id, title: (b.isFrog && !ghost ? '🐸 ' : '') + b.title, start: b.start, end: b.end, color: c?.color ?? '#7F8C8D', badge, badgeColor: color, ghost, ...(b.mix ? { color2: S.category(b.mix.categoryId)?.color, share: b.mix.share } : {}) }
-}
-
-const foldIds = ['thoughts', 'advice', 'status', 'practice', 'reminders', 'tasks', 'project', 'changes']
-
-/** «Свернуть всё / развернуть всё» для карточек над шкалой. */
-function FoldAll() {
-  const allFolded = foldIds.every(isFolded)
-  return (
-    <div class="fold-all">
-      <button class="link small" onClick={() => foldIds.forEach((id) => setFolded(id, !allFolded))}>{allFolded ? '▾ Развернуть карточки' : '▴ Свернуть карточки'}</button>
-    </div>
-  )
+  return { id: b.id, title: (b.isFrog && !ghost ? '🐸 ' : '') + b.title, start: b.start, end: b.end, color: c?.color ?? '#7F8C8D', badge, badgeColor: color, ghost }
 }
 
 export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void }) {
@@ -66,23 +52,15 @@ export function PlanTab(props: { dayKey: DayKey; setDayKey: (k: DayKey) => void 
       <DayHeader dayKey={dayKey} onChange={props.setDayKey} onCalendar={() => setCalendar(true)} />
       <div class="content">
         <SessionBanner />
-        <FoldAll />
         {isToday && <StreakLine />}
         <FocusStrip dayKey={dayKey} />
         {isToday && <ProjectNudge />}
-        {isToday && <HotThoughtsCard />}
         {dayKey >= todayKey() && <AdviceCard dayKey={dayKey} now={now} />}
         <PlanStatusCard day={d} planned={sum.current.plannedMinutes} />
-        {isToday && <PracticeCard dayKey={dayKey} />}
         <RemindersCard dayKey={dayKey} showUpcoming={isToday} />
         <TasksCard dayKey={dayKey} day={d} />
         <Timeline window={win} titles={['План']} hourHeight={30} now={isToday ? now : null}
-          columns={[{
-            items,
-            onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />),
-            onTapSpace: (t) => openSheet(() => <BlockEditor dayKey={dayKey} start={t} />),
-            onMoveItems: (moves) => S.moveBlocks(d, moves),
-          }]} />
+          columns={[{ items, onTapItem: (id) => openSheet(() => <BlockDetail dayKey={dayKey} blockId={id} />), onTapSpace: (t) => openSheet(() => <BlockEditor dayKey={dayKey} start={t} />) }]} />
         <ChangesCard day={d} />
       </div>
       <Fab items={[

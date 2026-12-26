@@ -5,23 +5,8 @@ import { periodRange, PeriodKind, shiftPeriod } from '../core/periods'
 import { balanceGroups, groupOf, reasonTitle } from '../core/kinds'
 import { defaultPrompt } from './defaults'
 import type { Focus } from './model'
-import { kindInfo } from '../core/thoughts'
-import { programById } from './programs'
-import { allocate, mixLabel, unionMinutes } from '../core/alloc'
-import { daySatisfaction, likingStats, likingTitle } from '../core/liking'
-import type { CategoryMix } from './model'
-import { mediaKinds, type MediaRef } from './media'
-import { dateOfKey } from '../core/time'
 
 export const promptText = () => getState().settings.prompt?.trim() || defaultPrompt
-
-/** Категория для отчёта: «Учёба» или «Быт 60% · Отдых 40%». */
-function catLabel(id: string | null, mix?: CategoryMix | null): string {
-  const c = category(id)
-  const m = mix ? category(mix.categoryId) : undefined
-  if (mix && m && mix.categoryId !== id) return mixLabel(c?.name ?? 'без категории', m.name, mix.share)
-  return c?.name ?? 'без категории'
-}
 
 function focusLines(focuses: Focus[], from: DayKey, to: DayKey): string[] {
   const progress = focusProgress(focuses, daysInRange(from, to))
@@ -58,83 +43,45 @@ function dayReport(key: DayKey): string {
     lines.push('ФОКУСЫ', ...focusLines(focuses, Math.min(w[0], m[0]), Math.max(w[1], m[1])), '')
   }
   const blocks = activeBlocks(d).sort((a, b) => a.start - b.start)
-  const facts = [...(d?.facts ?? [])].sort((a, b) => a.start - b.start || a.end - b.end)
-
-  // 1. Что было запланировано — как есть.
-  if (!blocks.length) lines.push('ПЛАН: на этот день ничего не планировалось')
+  if (!blocks.length) lines.push('ПЛАНА НА ЭТОТ ДЕНЬ НЕ БЫЛО')
   else {
-    lines.push('ПЛАН (что было запланировано)')
+    lines.push('ПЛАН → ФАКТ')
     for (const b of blocks) {
-      const extra: string[] = []
-      if (b.isFrog) extra.push('самое сложное дело дня')
-      const fid = b.focusId; const focus = fid ? st.focuses.find((x) => x.id === fid) : undefined
-      if (focus) extra.push(`фокус: ${focus.title}`)
-      if (b.addedAfterLock) extra.push('добавлено после фиксации плана')
-      if (b.note.trim()) extra.push(`заметка: ${b.note.trim()}`)
-      lines.push(`${fmtRange(b.start, b.end)} ${b.title} [${catLabel(b.categoryId, b.mix)}]${extra.length ? ` — ${extra.join('; ')}` : ''}`)
-    }
-  }
-
-  // 2. Что было на самом деле — как записано, со смежными категориями.
-  lines.push('')
-  if (!facts.length) lines.push('ФАКТ: записей нет')
-  else {
-    lines.push('ФАКТ (что было на самом деле)')
-    for (const f of facts) {
-      const extra: string[] = []
-      const b = blocks.find((x) => x.id === f.blockId)
-      if (b) extra.push(`по плану «${b.title}»${f.complete ? ', сделано полностью' : ''}`)
-      else extra.push(`вне плана${f.reason ? `, причина: ${reasonTitle(f.reason).toLowerCase()}` : ''}`)
-      if (typeof f.liking === 'number') extra.push(`нравилось на ${f.liking}/100 (${likingTitle(f.liking)})`)
-      if (f.note.trim()) extra.push(`заметка: ${f.note.trim()}`)
-      lines.push(`${fmtRange(f.start, f.end)} ${f.title} [${catLabel(f.categoryId, f.mix)}] — ${extra.join('; ')}`)
-    }
-    if (unionMinutes(facts) < facts.reduce((a, f) => a + minutesBetween(f.start, f.end), 0)) lines.push('Некоторые записи шли одновременно: в итогах время пересечения поделено между ними поровну.')
-  }
-
-  // 3. Как план соотносится с фактом.
-  if (blocks.length) {
-    lines.push('', 'ВЫПОЛНЕНИЕ ПЛАНА')
-    if (s.current.completion !== null) {
-      let line = `Выполнено: ${percent(s.current.completion)} запланированного времени`
-      if (s.planWasEdited && s.baseline?.completion != null) line += ` (к исходному плану без правок: ${percent(s.baseline.completion)})`
+      const cat = category(b.categoryId)
+      const facts = (d?.facts ?? []).filter((f) => f.blockId === b.id).sort((x, y) => x.start - y.start)
+      const r = s.status(b.id)
+      let line = `${fmtRange(b.start, b.end)} ${b.isFrog ? '🐸 ' : ''}${b.title}${cat ? ` [${cat.name}]` : ''} → `
+      if (facts.length) line += facts.map((f) => fmtRange(f.start, f.end)).join(', ')
+      if (r?.status === 'done') line += facts.length ? ', выполнено' : 'выполнено'
+      else if (r?.status === 'partial') line += `, частично (${r.factMinutes} из ${r.plannedMinutes} мин)`
+      else if (r?.status === 'missed') line += 'не выполнено'
+      else line += 'ещё не наступило'
+      const reason = b.missReason ?? facts.find((f) => f.reason)?.reason
+      if (reason) line += `, причина: ${reasonTitle(reason).toLowerCase()}`
       lines.push(line)
     }
-    const by = (st0: string) => blocks.filter((b) => s.status(b.id)?.status === st0)
-    const describe = (b: typeof blocks[number]) => {
-      const r = s.status(b.id)!
-      let t = b.title
-      if (r.status === 'done' && r.factMinutes > 0 && r.plannedMinutes - r.factMinutes > 5) t += ` (быстрее плана на ${duration(r.plannedMinutes - r.factMinutes)})`
-      else if (r.status === 'done' && r.factMinutes - r.plannedMinutes > 15) t += ` (дольше плана на ${duration(r.factMinutes - r.plannedMinutes)})`
-      if (r.status === 'partial') t += ` (${duration(r.factMinutes)} из ${duration(r.plannedMinutes)})`
-      if (r.status === 'missed' && b.missReason) t += ` (причина: ${reasonTitle(b.missReason).toLowerCase()})`
-      return t
-    }
-    const groups: [string, string][] = [['done', 'Сделано'], ['partial', 'Частично'], ['missed', 'Не сделано'], ['pending', 'Ещё не наступило']]
-    for (const [k, title] of groups) { const list = by(k); if (list.length) lines.push(`${title}: ${list.map(describe).join('; ')}`) }
   }
-
+  const unplanned = (d?.facts ?? []).filter((f) => !f.blockId).sort((a, b) => a.start - b.start)
+  if (unplanned.length) {
+    lines.push('', 'ВНЕ ПЛАНА')
+    for (const f of unplanned) lines.push(`${fmtRange(f.start, f.end)} ${f.title}${category(f.categoryId) ? ` [${category(f.categoryId)!.name}]` : ''}, причина: ${reasonTitle(f.reason).toLowerCase()}`)
+  }
   if (d?.changes.length) {
     lines.push('', 'ПРАВКИ ПЛАНА ПОСЛЕ ФИКСАЦИИ')
     for (const c of [...d.changes].sort((a, b) => a.at - b.at)) lines.push(`${fmtTime(c.at)} ${c.text}`)
   }
-
-  const totalsAt = lines.length
-  const planned: Record<string, number> = {}, fact: Record<string, number> = {}
-  for (const p of allocate(blocks.map((b) => ({ ...b, mix: b.mix ?? null })))) { const g = groupOf(category(p.categoryId)?.kind ?? 'other'); planned[g] = (planned[g] ?? 0) + p.minutes }
-  for (const p of allocate(facts)) { const g = groupOf(category(p.categoryId)?.kind ?? 'other'); fact[g] = (fact[g] ?? 0) + p.minutes }
-  for (const g of balanceGroups) if (planned[g.id] || fact[g.id]) lines.push(`${g.title}: план ${duration(Math.round(planned[g.id] ?? 0))}, факт ${duration(Math.round(fact[g.id] ?? 0))}`)
-  const lk = likingStats(facts)
-  if (lk.rated) lines.push(`Удовлетворённость днём: ${daySatisfaction(lk) ?? `${lk.average} (оценено мало времени)`} из 100 — среднее моих оценок дел (1–100), взвешенное по времени. Нравилось (61–100) ${percent(lk.liked / lk.rated)} оценённого времени, нейтрально (41–60) ${percent(lk.neutral / lk.rated)}, не нравилось (1–40) ${percent(lk.disliked / lk.rated)}; оценено ${duration(lk.rated)} из ${duration(lk.total)}`)
-  if (lines.length > totalsAt) lines.splice(totalsAt, 0, '', 'ИТОГИ ПО ВРЕМЕНИ (смежные категории разделены по долям)')
-  const tasks = [...(d?.tasks ?? [])].sort((a, b) => a.order - b.order)
-  if (tasks.length) {
-    const own = tasks.filter((t) => t.carriedTo === undefined)
-    const moved = tasks.filter((t) => t.carriedTo !== undefined)
-    const label = (t: typeof tasks[number]) => `${t.done ? '✓' : '✗'} ${t.title}${t.carriedFrom ? ` (перенесена с ${fmtDayTiny(t.carriedFrom)}${(t.carryCount ?? 1) > 1 ? `, переносится ${t.carryCount}-й раз` : ''})` : ''}`
-    if (own.length) lines.push(`Задачи без времени: сделано ${own.filter((t) => t.done).length} из ${own.length}: ${own.map(label).join('; ')}`)
-    if (moved.length) lines.push(`Не сделаны и перенесены на следующий день: ${moved.map((t) => t.title).join('; ')}`)
+  lines.push('', 'ИТОГИ')
+  if (s.current.completion !== null) {
+    let line = `Выполнение плана: ${percent(s.current.completion)}`
+    if (s.planWasEdited && s.baseline?.completion != null) line += ` (к исходному плану без правок: ${percent(s.baseline.completion)})`
+    lines.push(line)
   }
+  const planned: Record<string, number> = {}, fact: Record<string, number> = {}
+  for (const b of blocks) { const g = groupOf(category(b.categoryId)?.kind ?? 'other'); planned[g] = (planned[g] ?? 0) + minutesBetween(b.start, b.end) }
+  for (const f of d?.facts ?? []) { const g = groupOf(category(f.categoryId)?.kind ?? 'other'); fact[g] = (fact[g] ?? 0) + minutesBetween(f.start, f.end) }
+  for (const g of balanceGroups) if (planned[g.id] || fact[g.id]) lines.push(`${g.title}: план ${duration(planned[g.id] ?? 0)}, факт ${duration(fact[g.id] ?? 0)}`)
+  const tasks = [...(d?.tasks ?? [])].sort((a, b) => a.order - b.order)
+  if (tasks.length) lines.push(`Задачи без времени: сделано ${tasks.filter((t) => t.done).length} из ${tasks.length}: ${tasks.map((t) => (t.done ? '✓ ' : '✗ ') + t.title).join('; ')}`)
   const marks = st.energy.filter((m) => m.day === key).sort((a, b) => a.at - b.at)
   if (marks.length) lines.push(`Энергия и настроение (из 5): ${marks.map((m) => `${fmtTime(m.at)} — энергия ${m.energy}, настроение ${m.mood}`).join('; ')}`)
   const r = st.reflections[key]
@@ -145,8 +92,6 @@ function dayReport(key: DayKey): string {
     if (r.changeTomorrow) lines.push(`Завтра изменю: ${r.changeTomorrow}`)
     if (r.rating) lines.push(`Оценка дня: ${r.rating} из 5`)
   }
-  const media = st.reflectionMedia[key] ?? []
-  if (media.length) lines.push(`К разбору дня приложены материалы: ${mediaSummary(media)} (в текст отчёта не входят)`)
   return lines.join('\n')
 }
 
@@ -182,14 +127,6 @@ function periodReport(kind: PeriodKind, range: [DayKey, DayKey]): string {
     lines.push('', 'ТОЧНОСТЬ ОЦЕНОК ВРЕМЕНИ (факт к плану по выполненным блокам)')
     for (const c of est) { const p = Math.round((c.ratio! - 1) * 100); lines.push(`${c.name}: ${p === 0 ? 'точно' : p > 0 ? `дольше на ${p}%` : `быстрее на ${-p}%`}`) }
   }
-  if (data.liking.rated) {
-    const L = data.liking
-    lines.push('', 'УДОВЛЕТВОРЁННОСТЬ (мои оценки дел 1–100, среднее взвешено по времени)')
-    lines.push(`За период: ${L.average} из 100; нравилось (61–100) ${percent(L.liked / L.rated)}, нейтрально ${percent(L.neutral / L.rated)}, не нравилось (1–40) ${percent(L.disliked / L.rated)}; оценено ${duration(L.rated)} из ${duration(L.total)}`)
-    const byDay = data.days.filter((x) => x.satisfaction !== null)
-    if (byDay.length) lines.push(`По дням: ${byDay.map((x) => `${fmtDayTiny(x.key)} — ${x.satisfaction}`).join(', ')}`)
-    for (const c of data.likingByCategory.slice(0, 10)) lines.push(`${c.name}: ${c.stats.average} из 100 (оценено ${duration(c.stats.rated)})`)
-  }
   if (data.bestEnergyHours.length) lines.push('', `Больше всего энергии в часы: ${data.bestEnergyHours.map((h) => `${h}:00`).join(', ')}`)
   const refl = Object.values(st.reflections).filter((r) => r.day >= range[0] && r.day <= range[1] && (r.wentWell || r.hindered || r.changeTomorrow || r.rating)).sort((a, b) => a.day - b.day)
   if (refl.length) {
@@ -205,52 +142,8 @@ function periodReport(kind: PeriodKind, range: [DayKey, DayKey]): string {
   }
   const games = st.categories.find((c) => c.name.toLowerCase() === 'игры')
   if (games) {
-    const played = Math.round(daysInRange(range[0], range[1]).flatMap((d) => allocate(d.facts)).filter((p) => p.categoryId === games.id).reduce((a, p) => a + p.minutes, 0))
+    const played = daysInRange(range[0], range[1]).flatMap((d) => d.facts).filter((f) => f.categoryId === games.id).reduce((a, f) => a + minutesBetween(f.start, f.end), 0)
     if (played) lines.push('', `Игры за период: ${duration(played)}`)
   }
-  lines.push(...programLines(range))
-  lines.push(...thoughtLines(range))
   return lines.join('\n')
-}
-
-/** Мысли, к которым возвращался в этот период: сначала самые частые. */
-function thoughtLines(range: [DayKey, DayKey]): string[] {
-  const from = dateOfKey(range[0]).getTime()
-  const to = dateOfKey(range[1]).getTime() + 86400000
-  const list = getState().thoughts.map((t) => ({ t, n: t.hits.filter((h) => h >= from && h < to).length }))
-    .filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 12)
-  if (!list.length) return []
-  const lines = ['', 'МЫСЛИ, КОТОРЫЕ ВОЗВРАЩАЛИСЬ (сколько раз думал о них за период)']
-  for (const { t, n } of list) {
-    let line = `- ${t.text} [${kindInfo(t.kind).title.toLowerCase()}]: ${n}`
-    if (t.status === 'released') line += ', отпустил'
-    else if (t.status === 'done') line += `, решено${t.outcome ? ` (${t.outcome})` : ''}`
-    if (t.breakdown?.can) line += `. Что могу сделать: ${t.breakdown.can}`
-    lines.push(line)
-  }
-  return lines
-}
-
-/** Занятия программ развития за период и заметки к ним. */
-function programLines(range: [DayKey, DayKey]): string[] {
-  const out: string[] = []
-  for (const r of getState().programRuns) {
-    const p = programById(r.programId)
-    if (!p) continue
-    const entries = r.log.filter((l) => l.day >= range[0] && l.day <= range[1]).sort((a, b) => a.day - b.day)
-    if (!entries.length) continue
-    const total = new Set(r.log.map((l) => l.lessonId)).size
-    out.push(`- ${p.title}: занятий за период ${entries.length}, всего пройдено ${total} из ${p.lessons.length}`)
-    for (const e of entries) {
-      const lesson = p.lessons.find((l) => l.id === e.lessonId)
-      const note = (r.notes?.[e.lessonId] ?? e.note).trim()
-      out.push(`  ${fmtDayTiny(e.day)}: ${lesson?.title ?? e.lessonId}${note ? ` — ${note}` : ''}`)
-    }
-  }
-  return out.length ? ['', 'ПРОГРАММЫ РАЗВИТИЯ', ...out] : []
-}
-
-export function mediaSummary(list: MediaRef[]): string {
-  const n = (k: MediaRef['kind']) => list.filter((m) => m.kind === k).length
-  return (['photo', 'audio', 'video'] as const).filter((k) => n(k)).map((k) => `${mediaKinds[k].accusative} — ${n(k)}`).join(', ')
 }

@@ -1,9 +1,8 @@
 import { useState } from 'preact/hooks'
 import { Sheet, closeSheet, replaceSheet } from '../sheets'
-import { Group, Row, TextRow, TimeRow, DateRow, CategorySelect, FocusSelect, MixSelect, ReasonSelect, DurationChips, Toggle, Select, CategoryBadge } from '../kit'
+import { Group, Row, TextRow, TimeRow, DateRow, CategorySelect, FocusSelect, ReasonSelect, DurationChips, Toggle, Select, CategoryBadge } from '../kit'
 import * as S from '../../data/store'
-import type { Block, CategoryMix, Fact, ID, Task } from '../../data/model'
-import { likingColor, likingTitle } from '../../core/liking'
+import type { Block, Fact, ID, Task } from '../../data/model'
 import { DayKey, duration, endAfter, fmtRange, minuteOfDay, minutesBetween, resolve, windowOf } from '../../core/time'
 import type { Reason } from '../../core/kinds'
 
@@ -11,19 +10,17 @@ const resolveMinute = (minute: number, key: DayKey) => resolve(Math.floor(minute
 
 // MARK: Блок плана
 
-export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: number; title?: string }) {
+export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: number }) {
   const b = props.block
   const initialStart = b?.start ?? props.start ?? resolveMinute(540, props.dayKey)
-  const [title, setTitle] = useState(b?.title ?? props.title ?? '')
-  const [categoryId, setCategoryId] = useState<ID | null>(b?.categoryId ?? (props.title ? S.matchCategory(props.title)?.id ?? null : null))
+  const [title, setTitle] = useState(b?.title ?? '')
+  const [categoryId, setCategoryId] = useState<ID | null>(b?.categoryId ?? null)
   const [chosen, setChosen] = useState(!!b?.categoryId)
   const [dayKey, setDayKey] = useState(props.dayKey)
   const [startMin, setStartMin] = useState(minuteOfDay(initialStart))
   const [endMin, setEndMin] = useState(minuteOfDay(b?.end ?? initialStart + 3600000))
   const [note, setNote] = useState(b?.note ?? '')
   const [focusId, setFocusId] = useState<ID | null>(b?.focusId ?? null)
-  const [focusChosen, setFocusChosen] = useState(!!b)
-  const [mix, setMix] = useState<CategoryMix | null>(b?.mix ?? null)
   const [frog, setFrog] = useState(b?.isFrog ?? false)
   const d = S.day(props.dayKey)
   const locked = !!b && d?.lockedAt !== null && d?.lockedAt !== undefined
@@ -35,10 +32,9 @@ export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: numb
   const onTitle = (v: string) => {
     setTitle(v)
     if (!chosen) { const m = S.matchCategory(v); if (m) setCategoryId(m.id) }
-    if (!focusChosen) setFocusId(S.matchFocus(v, dayKey)?.id ?? null)
   }
   const save = () => {
-    const input = { title: resolvedTitle, categoryId, start, end, note, focusId, isFrog: frog, mix: mix && mix.categoryId !== categoryId ? mix : null }
+    const input = { title: resolvedTitle, categoryId, start, end, note, focusId, isFrog: frog }
     if (b && d) S.updateBlock(d, b, input)
     else S.addBlock(dayKey, input)
     closeSheet()
@@ -48,7 +44,6 @@ export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: numb
       <Group footer={!title ? 'Название можно не писать: подставится название категории.' : !chosen && cat ? 'Категория подобрана по ключевым словам.' : undefined}>
         <TextRow value={title} onInput={onTitle} placeholder="Название" autofocus={!b} />
         <CategorySelect value={categoryId} onChange={(v) => { setCategoryId(v); setChosen(true) }} />
-        <MixSelect primaryId={categoryId} value={mix} onChange={setMix} />
       </Group>
       <Group footer={end > windowOf(dayKey).end ? 'Блок заканчивается уже на следующий день.' : dayKey !== props.dayKey ? 'Блок попадёт в план другого дня. Так можно планировать заранее: например, приём у врача через неделю.' : undefined}>
         {!b && <DateRow label="День" value={dayKey} onChange={setDayKey} />}
@@ -57,8 +52,8 @@ export function BlockEditor(props: { dayKey: DayKey; block?: Block; start?: numb
         <DurationChips onPick={(m) => setEndMin((startMin + m) % 1440)} />
         <Row label="Длительность">{duration(minutesBetween(start, end))}</Row>
       </Group>
-      <Group footer={`${!focusChosen && focusId ? 'Фокус подобран по названию. ' : ''}Лягушка — самое сложное или неприятное дело дня. Его лучше ставить первым, пока есть силы.`}>
-        <FocusSelect dayKey={dayKey} value={focusId} onChange={(v) => { setFocusId(v); setFocusChosen(true) }} />
+      <Group footer="Лягушка — самое сложное или неприятное дело дня. Его лучше ставить первым, пока есть силы.">
+        <FocusSelect dayKey={dayKey} value={focusId} onChange={setFocusId} />
         <Toggle label="🐸 Лягушка дня" checked={frog} onChange={setFrog} />
       </Group>
       <Group title="Заметка"><TextRow value={note} onInput={setNote} placeholder="Необязательно" multiline /></Group>
@@ -76,7 +71,7 @@ export function BlockDetail(props: { dayKey: DayKey; blockId: ID }) {
   const r = S.summary(d).status(b.id)
   const facts = d.facts.filter((f) => f.blockId === b.id).sort((x, y) => x.start - y.start)
   let status = ''
-  if (r?.status === 'done') status = r.factMinutes - r.plannedMinutes > 15 ? `✅ Выполнено, заняло на ${duration(r.factMinutes - r.plannedMinutes)} больше` : r.plannedMinutes - r.factMinutes > 5 && r.factMinutes > 0 ? `✅ Выполнено быстрее плана на ${duration(r.plannedMinutes - r.factMinutes)}` : '✅ Выполнено'
+  if (r?.status === 'done') status = r.factMinutes - r.plannedMinutes > 15 ? `✅ Выполнено, заняло на ${duration(r.factMinutes - r.plannedMinutes)} больше` : '✅ Выполнено'
   else if (r?.status === 'partial') status = `◐ Частично: ${duration(r.factMinutes)} из ${duration(r.plannedMinutes)}`
   else if (r?.status === 'missed') status = '❌ Не выполнено'
   else status = '🕒 Ещё впереди'
@@ -132,11 +127,6 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
   const [reason, setReason] = useState<Reason | null>(f?.reason ?? null)
   const [note, setNote] = useState(f?.note ?? '')
   const [focusId, setFocusId] = useState<ID | null>(f?.focusId ?? null)
-  const [focusChosen, setFocusChosen] = useState(!!f)
-  const [mix, setMix] = useState<CategoryMix | null>(f ? f.mix ?? null : initialBlock?.mix ?? null)
-  const [mixChosen, setMixChosen] = useState(!!f)
-  const [complete, setComplete] = useState(f ? f.complete ?? false : true)
-  const [liking, setLiking] = useState<number | null>(f?.liking ?? null)
   const block = blocks.find((b) => b.id === blockId) ?? (f ? S.blockOf(d, blockId) : undefined)
   const fallback = block?.title ?? S.category(categoryId)?.name ?? ''
   const resolvedTitle = title.trim() || fallback
@@ -153,14 +143,9 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
       const m = t.trim() ? S.matchCategory(t) : undefined
       setCategoryId(m?.id ?? blocks.find((b) => b.id === bid)?.categoryId ?? null)
     }
-    if (!mixChosen) setMix(blocks.find((b) => b.id === bid)?.mix ?? null)
-    if (!focusChosen) {
-      const b = blocks.find((x) => x.id === bid)
-      setFocusId(b?.focusId ? null : S.matchFocus(t.trim() || b?.title || '', props.dayKey)?.id ?? null)
-    }
   }
   const save = () => {
-    const input = { title: resolvedTitle, categoryId, start, end, reason: reason ?? (unplanned ? 'other' as Reason : null), note, blockId, focusId, mix: mix && mix.categoryId !== categoryId ? mix : null, complete: blockId ? complete : undefined, liking }
+    const input = { title: resolvedTitle, categoryId, start, end, reason: reason ?? (unplanned ? 'other' as Reason : null), note, blockId, focusId }
     if (f && d) S.updateFact(d, f, input)
     else S.addFact(props.dayKey, input)
     closeSheet()
@@ -176,28 +161,10 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
       <Group footer={blocks.length && !blockChosen ? 'Блок плана подобран по времени. Если делал другое, выбери «Вне плана».' : undefined}>
         <TextRow value={title} onInput={(v) => { setTitle(v); recalc(startMin, endMin, v) }} placeholder={fallback || 'Что делал'} />
         <CategorySelect value={categoryId} onChange={(v) => { setCategoryId(v); setCatChosen(true) }} />
-        <MixSelect primaryId={categoryId} value={mix} onChange={(m) => { setMix(m); setMixChosen(true) }} />
-        {blocks.length > 0 && <Select label="По плану" value={blockId} onChange={(v) => { setBlockId(v); setBlockChosen(true); if (!catChosen) setCategoryId((title.trim() && S.matchCategory(title)?.id) || blocks.find((b) => b.id === v)?.categoryId || null); if (!mixChosen) setMix(blocks.find((b) => b.id === v)?.mix ?? null) }}
+        {blocks.length > 0 && <Select label="По плану" value={blockId} onChange={(v) => { setBlockId(v); setBlockChosen(true); if (!catChosen) setCategoryId((title.trim() && S.matchCategory(title)?.id) || blocks.find((b) => b.id === v)?.categoryId || null) }}
           options={[{ value: null, title: 'Вне плана' }, ...blocks.map((b) => ({ value: b.id as ID | null, title: `${fmtRange(b.start, b.end).slice(0, 5)} ${b.title}` }))]} />}
       </Group>
-      {block && (
-        <Group footer={completeHint(block, start, end, complete)}>
-          <Toggle label="✓ Дело сделано полностью" checked={complete} onChange={setComplete} />
-        </Group>
-      )}
-      <Group title="Насколько нравилось" footer={liking === null ? 'Необязательно. Сдвинь ползунок — оценка видна только в аналитике и отчётах.' : 'Видно только в аналитике и отчётах.'}>
-        <div class={`liking-slider ${liking === null ? 'unset' : ''}`}>
-          <div class="liking-value">
-            {liking === null ? <span class="muted">Не оценено</span> : <><b style={{ color: likingColor(liking) }}>{liking}</b><span class="muted"> / 100 · {likingTitle(liking)}</span></>}
-            {liking !== null && <button class="link small muted push" onClick={() => setLiking(null)}>Убрать</button>}
-          </div>
-          <input type="range" min={1} max={100} step={1} value={liking ?? 50}
-            onInput={(e) => setLiking(Number((e.target as HTMLInputElement).value))}
-            onPointerDown={() => { if (liking === null) setLiking(50) }} />
-          <div class="scale-labels"><span>не нравилось</span><span>нравилось</span></div>
-        </div>
-      </Group>
-      <Group footer={!focusChosen && focusId ? 'Фокус подобран по названию дела.' : undefined}><FocusSelect dayKey={props.dayKey} value={focusId} onChange={(v) => { setFocusId(v); setFocusChosen(true) }} noneTitle={block?.focusId ? 'Как у блока плана' : 'Без фокуса'} /></Group>
+      <Group><FocusSelect dayKey={props.dayKey} value={focusId} onChange={setFocusId} noneTitle={block?.focusId ? 'Как у блока плана' : 'Без фокуса'} /></Group>
       <Group title={unplanned ? 'Почему это появилось' : 'Если пошло не по плану'} footer={unplanned ? 'Необязательно. Если причину не выбрать, сохранится «Другое».' : undefined}>
         <ReasonSelect value={reason} onChange={setReason} noneTitle="Не указывать" />
         <TextRow value={note} onInput={setNote} placeholder="Заметка, необязательно" multiline />
@@ -205,13 +172,6 @@ export function FactEditor(props: { dayKey: DayKey; fact?: Fact; block?: Block; 
       {f && d && <Group><button class="danger-row" onClick={() => { if (confirm('Удалить запись?')) { S.deleteFact(d, f); closeSheet() } }}>Удалить запись</button></Group>}
     </Sheet>
   )
-}
-
-/** Как засчитается блок плана с этой записью. */
-function completeHint(b: Block, start: number, end: number, complete: boolean): string {
-  const planned = minutesBetween(b.start, b.end), fact = minutesBetween(start, end)
-  if (complete) return fact < planned ? `Засчитается полностью: сделано быстрее плана на ${duration(planned - fact)}.` : 'Засчитается полностью.'
-  return fact < planned ? `Засчитается частично: ${duration(fact)} из ${duration(planned)}. Если дело готово, включи переключатель.` : 'Засчитается по времени.'
 }
 
 // MARK: Задача без времени
